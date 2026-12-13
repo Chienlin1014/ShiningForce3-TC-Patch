@@ -45,6 +45,25 @@ HAGANE_BAD = '00' '13161a1c1e' '1a' '37'
 HAGANE_FIX = '00' '13161a1c1e' '24' '37'
 HAGANE_FILES = {'sc1': ('/X031.BIN', '/X033.BIN', '/X046.BIN')}
 
+# ---- experimental options in X013.BIN (battle action results); every pattern is unique on all seven discs ----
+# EXP and coins of an action are scaled by the friendship bonus:  value * (100 + bonus) / 100 , bonus 0..15.
+# The /100 is  dmuls.l by 0x51EB851F, then shar r1 five times.  Dropping one shar (-> nop) divides by 50,
+# so the result is doubled.  EXP per action is clamped to 1..49 before the bonus, so at most 49*1.15*2 = 112:
+# 99 + 112 = 211 still fits the byte EXP counter and gives one level-up (x3 or more could overflow it).
+_SHAR5 = '4121' * 5
+_SHAR4 = '4121' * 4 + '0009'
+EXP_X2 = ('321d010a' + _SHAR5 + '4200322a31282911', '321d010a' + _SHAR4 + '4200322a31282911')
+GOLD_X2 = ('321d63b1010a' + _SHAR5 + '4200322a31282b11', '321d63b1010a' + _SHAR4 + '4200322a31282b11')
+# Friendship points (-100..100 per pair, levels at 10/20/30/45):  +1 when healing / supporting an ally
+# (mov #1,r6 before the add call; Scenario 1 calls it through r13, the others through r12) and +1, or +2
+# when the enemy falls, to the ally who attacked the same enemy before (mov #1,r8 / mov #2,r8).  x2 here.
+FRIEND_SUPPORT = {'sc1': ('e60164824d0b', 'e60264824d0b')}
+FRIEND_SUPPORT_OTHER = ('e60164824c0b', 'e60264824c0b')
+FRIEND_ATTACK = ('8f01e801e802', '8f01e802e804')
+# At 45 points a pair rolls its compatibility (mostly 10 %); a failed roll takes 10 points off
+# (mov #-10,r6 / mov r9,r5 / jsr @r0 / mov r10,r4).  Adding 0 instead keeps them at the top level.
+FRIEND_NODROP = ('e6f66593400b64a3', 'e6006593400b64a3')
+
 
 def grid_pages(scratch, table):
     jp = open(os.path.join(scratch, 'sc3jp', 'X032.BIN'), 'rb').read()
@@ -128,6 +147,11 @@ def main(scratch, x5root, rel):
         for f in ('/X031.BIN', '/X033.BIN'):
             ops.append(dict(op='subst', file=f, olds=[GROWTH_RAND, GROWTH_FIXED_121], new=GROWTH_MAX, soft=True,
                             option='max_growth', what='角色成長最大化'))
+        for (old, new), opt, what in ((EXP_X2, 'exp_x2', '經驗值 2 倍'), (GOLD_X2, 'gold_x2', '金錢 2 倍'),
+                                      (FRIEND_SUPPORT.get(disc, FRIEND_SUPPORT_OTHER), 'friend_x2', '好感度加點 2 倍（輔助）'),
+                                      (FRIEND_ATTACK, 'friend_x2', '好感度加點 2 倍（接力攻擊）'),
+                                      (FRIEND_NODROP, 'friend_nodrop', '取消摯友判定失敗扣 10 點')):
+            ops.append(dict(op='subst', file='/X013.BIN', olds=[old], new=new, soft=True, option=opt, what=what))
         # the 有愛漢化 boot splash (NOWLOAD.SPR) is no longer added: the original NOW LOADING screen stays
         man['discs'][disc] = dict(title=info['title'], detect=info['detect'], ops=ops)
     man['prefix_table'] = table

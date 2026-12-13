@@ -5,12 +5,25 @@
   python patcher.py [選項] A.cue B.cue ...
       --out 資料夾      輸出位置（預設：與原始 CUE 相同資料夾）
       --max-growth      角色成長最大化（每次升級都取最佳結果，不用凹點）
+    實驗性功能（未經完整實機測試，使用前請先備份存檔）：
+      --exp-x2          打怪經驗值 2 倍
+      --gold-x2         打怪金錢 2 倍
+      --friend-x2       同伴好感度加點 2 倍
+      --friend-nodrop   摯友判定失敗時不扣好感度
 
 會自動辨識第一部／第二部／第三部／特典；原始檔案不會被修改，另外輸出
 純英數檔名的映像（SSF 等舊模擬器讀不了含日文或中文的檔名）：
   SF3_Scenario1_TC / SF3_Scenario2_TC / SF3_Scenario3_TC / SF3_PremiumDisc_TC (.bin / .cue)
 """
 import os, sys, json, zipfile, hashlib, traceback
+
+# optional changes: (command-line flag, option name in the manifest, check box text)
+OPTIONS = [('--max-growth', 'max_growth', '是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果')]
+EXPERIMENTAL = [('--exp-x2', 'exp_x2', '打怪經驗值 2 倍'),
+                ('--gold-x2', 'gold_x2', '打怪金錢 2 倍'),
+                ('--friend-x2', 'friend_x2', '同伴好感度加點 2 倍'),
+                ('--friend-nodrop', 'friend_nodrop', '摯友判定失敗時不扣好感度（原版失敗會扣 10 點）')]
+FLAGS = {f: o for f, o, _ in OPTIONS + EXPERIMENTAL}
 
 HERE = os.path.dirname(os.path.abspath(sys.argv[0] if getattr(sys, 'frozen', False) else __file__))
 sys.path.insert(0, HERE)
@@ -137,8 +150,8 @@ def cli(args):
     for a in it:
         if a == '--out':
             out = next(it)
-        elif a == '--max-growth':
-            opts.add('max_growth')
+        elif a in FLAGS:
+            opts.add(FLAGS[a])
         else:
             cues.append(a)
     z, man = load_patch()
@@ -182,8 +195,14 @@ def gui():
     ttk.Entry(frm, textvariable=outv, width=60).grid(row=n, column=1, sticky='we')
     ttk.Button(frm, text='瀏覽…', command=lambda: outv.set(filedialog.askdirectory() or outv.get())).grid(row=n, column=2, padx=4)
     ttk.Label(frm, text='（留空＝與原始檔同資料夾；原始檔不會被修改）').grid(row=n + 1, column=1, sticky='w')
-    growv = tk.BooleanVar(value=False)
-    ttk.Checkbutton(frm, text='是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果', variable=growv).grid(row=n + 2, column=0, columnspan=3, sticky='w', pady=(6, 0))
+    optv = []
+    r = n + 2
+    for i, (_, o, label) in enumerate(OPTIONS + EXPERIMENTAL):
+        if i == len(OPTIONS):
+            ttk.Label(frm, text='實驗性功能（未經完整實機測試，使用前請先備份存檔）：').grid(row=r, column=0, columnspan=3, sticky='w', pady=(6, 0)); r += 1
+        v = tk.BooleanVar(value=False); optv.append((o, v))
+        ttk.Checkbutton(frm, text=label, variable=v).grid(row=r, column=0, columnspan=3, sticky='w', pady=(6 if i == 0 else 0, 0)); r += 1
+    n = r - 3
     pb = ttk.Progressbar(frm, length=400, maximum=100); pb.grid(row=n + 3, column=0, columnspan=3, sticky='we', pady=4)
     txt = tk.Text(frm, height=12, width=80); txt.grid(row=n + 4, column=0, columnspan=3, sticky='nsew')
     btn = ttk.Button(frm, text='開始套用'); btn.grid(row=n + 5, column=0, columnspan=3, pady=6)
@@ -199,7 +218,7 @@ def gui():
         for c in cues:
             log('== ' + c)
             try:
-                patch_disc(c, z, man, outv.get() or None, log=log, progress=prog, options={'max_growth'} if growv.get() else set())
+                patch_disc(c, z, man, outv.get() or None, log=log, progress=prog, options={o for o, v in optv if v.get()})
             except PatchError as e:
                 errs += 1; log('  失敗：%s' % e)
             except Exception as e:

@@ -3,7 +3,7 @@
 //   csc /target:winexe /codepage:65001 /optimize /r:System.IO.Compression.dll /r:System.Web.Extensions.dll
 //       /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:SF3_TC_Patcher.exe SF3TCPatcher.cs
 // Usage: double-click (window), drop CUE files on the exe (window, pre-filled), or
-//   SF3_TC_Patcher.exe --cli [--out folder] [--max-growth] a.cue b.cue ...
+//   SF3_TC_Patcher.exe --cli [--out folder] [--max-growth] [--exp-x2] [--gold-x2] [--friend-x2] [--friend-nodrop] a.cue b.cue ...
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -714,7 +714,19 @@ namespace SF3TC
         TextBox outBox, logBox;
         ProgressBar bar;
         Button go;
-        CheckBox growth;
+        // optional changes: option name in the manifest, check box text; the experimental ones after the first
+        static readonly string[,] Options = {
+            { "max_growth", "是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果" },
+            { "exp_x2", "打怪經驗值 2 倍" },
+            { "gold_x2", "打怪金錢 2 倍" },
+            { "friend_x2", "同伴好感度加點 2 倍" },
+            { "friend_nodrop", "摯友判定失敗時不扣好感度（原版失敗會扣 10 點）" },
+        };
+        public static readonly Dictionary<string, string> Flags = new Dictionary<string, string> {
+            { "--max-growth", "max_growth" }, { "--exp-x2", "exp_x2" }, { "--gold-x2", "gold_x2" },
+            { "--friend-x2", "friend_x2" }, { "--friend-nodrop", "friend_nodrop" },
+        };
+        List<CheckBox> optBoxes = new List<CheckBox>();
 
         public MainForm(Patcher p, string[] pre)
         {
@@ -746,8 +758,14 @@ namespace SF3TC
             tl.Controls.Add(new Label { AutoSize = true }, 0, tl.RowCount);
             tl.Controls.Add(new Label { Text = "（留空＝輸出到原始檔所在資料夾；原始檔不會被修改）", AutoSize = true, ForeColor = SystemColors.GrayText }, 1, tl.RowCount);
             tl.RowCount++;
-            growth = new CheckBox { Text = "是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果", AutoSize = true, Margin = new Padding(3, 8, 3, 0) };
-            AddSpan(tl, growth);
+            for (int i = 0; i < Options.GetLength(0); i++)
+            {
+                if (i == 1)
+                    AddSpan(tl, new Label { Text = "實驗性功能（未經完整實機測試，使用前請先備份存檔）：", AutoSize = true, ForeColor = Color.DarkRed, Margin = new Padding(3, 8, 3, 0) });
+                var cb = new CheckBox { Text = Options[i, 1], Tag = Options[i, 0], AutoSize = true, Margin = new Padding(i == 0 ? 3 : 15, i == 0 ? 8 : 2, 3, 0) };
+                optBoxes.Add(cb);
+                AddSpan(tl, cb);
+            }
             bar = new ProgressBar { Dock = DockStyle.Fill, Height = 18, Margin = new Padding(3, 8, 3, 4) };
             AddSpan(tl, bar);
             logBox = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Height = 200, Dock = DockStyle.Fill, BackColor = SystemColors.Window };
@@ -815,7 +833,7 @@ namespace SF3TC
             go.Enabled = false; logBox.Clear();
             string outDir = outBox.Text.Trim().Trim('"');
             var opts = new List<string>();
-            if (growth.Checked) opts.Add("max_growth");
+            foreach (var cb in optBoxes) if (cb.Checked) opts.Add((string)cb.Tag);
             var th = new Thread(() =>
             {
                 int errs = 0;
@@ -855,7 +873,7 @@ namespace SF3TC
             {
                 if (args[i] == "--cli") continue;
                 if (args[i] == "--out" && i + 1 < args.Length) { outDir = args[++i]; continue; }
-                if (args[i] == "--max-growth") { opts.Add("max_growth"); continue; }
+                if (MainForm.Flags.ContainsKey(args[i])) { opts.Add(MainForm.Flags[args[i]]); continue; }
                 cues.Add(args[i]);
             }
             bool ok = true;
