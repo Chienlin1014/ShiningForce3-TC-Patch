@@ -3,7 +3,7 @@
 //   csc /target:winexe /codepage:65001 /optimize /r:System.IO.Compression.dll /r:System.Web.Extensions.dll
 //       /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:SF3_TC_Patcher.exe SF3TCPatcher.cs
 // Usage: double-click (window), drop CUE files on the exe (window, pre-filled), or
-//   SF3_TC_Patcher.exe --cli [--out folder] a.cue b.cue ...
+//   SF3_TC_Patcher.exe --cli [--out folder] [--max-growth] a.cue b.cue ...
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -578,6 +578,27 @@ namespace SF3TC
             throw new PatchError(string.Format("{0} 不是可辨識的版本，無法套用「{1}」。可能已被其他補丁修改。", op["file"], what));
         }
 
+        // replace every occurrence of any of op["olds"] with op["new"] (same length);
+        // returns the count, 0 = already as wanted, -1 = none of the patterns is there
+        static int ApplySubst(ref byte[] data, Dictionary<string, object> op)
+        {
+            byte[] nw = Hex((string)op["new"]);
+            int n = 0;
+            foreach (object oo in (IEnumerable)op["olds"])
+            {
+                byte[] o = Hex((string)oo);
+                if (o.Length != nw.Length) throw new PatchError("補丁資料錯誤（長度不符）");
+                foreach (int at in FindAll(data, o))
+                {
+                    if (n == 0) data = (byte[])data.Clone();
+                    Buffer.BlockCopy(nw, 0, data, at, nw.Length);
+                    n++;
+                }
+            }
+            if (n == 0 && FindAll(data, nw).Count == 0) return -1;
+            return n;
+        }
+
         // number of messages in the last text bank of an X5 file (tells SC2 V1.003 / V2.000 apart)
         static int X5LastBankCount(byte[] d)
         {
@@ -609,7 +630,7 @@ namespace SF3TC
             return count;
         }
 
-        public string PatchDisc(string cue, string outDir, Action<string> log, Action<int, int> progress)
+        public string PatchDisc(string cue, string outDir, Action<string> log, Action<int, int> progress, ICollection<string> options = null)
         {
             string key, outBin, outCue;
             var repl = new Dictionary<string, byte[]>();
@@ -621,6 +642,7 @@ namespace SF3TC
                 foreach (object o in (IEnumerable)info["ops"])
                 {
                     var op = (Dictionary<string, object>)o;
+                    if (op.ContainsKey("option") && (options == null || !options.Contains((string)op["option"]))) continue;
                     string file = (string)op["file"], kind = (string)op["op"];
                     if (!d.Files.ContainsKey(file)) throw new PatchError("光碟中找不到 " + file);
                     if (kind == "replace")
@@ -643,6 +665,18 @@ namespace SF3TC
                         bool already;
                         byte[] r = ApplyPort(src, op, out already);
                         if (!already) repl[file] = r;          // already as wanted: leave the file alone
+                    }
+                    else if (kind == "subst")
+                    {
+                        byte[] src = repl.ContainsKey(file) ? repl[file] : d.Read(file);
+                        string what = op.ContainsKey("what") ? (string)op["what"] : "";
+                        int n = ApplySubst(ref src, op);
+                        if (n < 0)
+                        {
+                            if (op.ContainsKey("soft") && (bool)op["soft"]) { log(string.Format("  略過「{0}」（{1} 不是可辨識的版本）", what, file)); continue; }
+                            throw new PatchError(string.Format("{0} 不是可辨識的版本，無法套用「{1}」", file, what));
+                        }
+                        if (n > 0) { repl[file] = src; log(string.Format("  {0}（{1}，{2} 處）", what, file, n)); }
                     }
                     else throw new PatchError("未知的補丁項目 " + kind);
                 }
@@ -680,6 +714,7 @@ namespace SF3TC
         TextBox outBox, logBox;
         ProgressBar bar;
         Button go;
+        CheckBox growth;
 
         public MainForm(Patcher p, string[] pre)
         {
@@ -711,6 +746,8 @@ namespace SF3TC
             tl.Controls.Add(new Label { AutoSize = true }, 0, tl.RowCount);
             tl.Controls.Add(new Label { Text = "（留空＝輸出到原始檔所在資料夾；原始檔不會被修改）", AutoSize = true, ForeColor = SystemColors.GrayText }, 1, tl.RowCount);
             tl.RowCount++;
+            growth = new CheckBox { Text = "是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果", AutoSize = true, Margin = new Padding(3, 8, 3, 0) };
+            AddSpan(tl, growth);
             bar = new ProgressBar { Dock = DockStyle.Fill, Height = 18, Margin = new Padding(3, 8, 3, 4) };
             AddSpan(tl, bar);
             logBox = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Height = 200, Dock = DockStyle.Fill, BackColor = SystemColors.Window };
@@ -777,6 +814,8 @@ namespace SF3TC
             if (cues.Count == 0) { MessageBox.Show(this, "請至少選擇一片光碟的 CUE 檔", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             go.Enabled = false; logBox.Clear();
             string outDir = outBox.Text.Trim().Trim('"');
+            var opts = new List<string>();
+            if (growth.Checked) opts.Add("max_growth");
             var th = new Thread(() =>
             {
                 int errs = 0;
@@ -785,7 +824,7 @@ namespace SF3TC
                     Log("== " + c);
                     try
                     {
-                        pt.PatchDisc(c, outDir, Log, (i, n) => BeginInvoke(new Action(() => bar.Value = (int)Math.Min(100L, i * 100L / Math.Max(n, 1)))));
+                        pt.PatchDisc(c, outDir, Log, (i, n) => BeginInvoke(new Action(() => bar.Value = (int)Math.Min(100L, i * 100L / Math.Max(n, 1)))), opts);
                     }
                     catch (PatchError ex) { errs++; Log("  失敗：" + ex.Message); }
                     catch (Exception ex) { errs++; Log("  錯誤：" + ex.ToString()); }
@@ -811,11 +850,12 @@ namespace SF3TC
         {
             AttachConsole(-1);
             var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
-            string outDir = null; var cues = new List<string>();
+            string outDir = null; var cues = new List<string>(); var opts = new List<string>();
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--cli") continue;
                 if (args[i] == "--out" && i + 1 < args.Length) { outDir = args[++i]; continue; }
+                if (args[i] == "--max-growth") { opts.Add("max_growth"); continue; }
                 cues.Add(args[i]);
             }
             bool ok = true;
@@ -829,7 +869,7 @@ namespace SF3TC
                     {
                         int p = (int)(i * 100L / Math.Max(n, 1));
                         if (p >= last + 10) { last = p; stdout.WriteLine("  " + p + "%"); }
-                    });
+                    }, opts);
                 }
                 catch (PatchError e) { ok = false; stdout.WriteLine("  失敗：" + e.Message); }
                 catch (Exception e) { ok = false; stdout.WriteLine(e.ToString()); }

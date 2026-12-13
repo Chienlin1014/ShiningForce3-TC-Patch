@@ -16,6 +16,27 @@ JP_QUAD = '1822ffe00048009f0048009f0069ffe00069'
 CN_QUAD = '28e0ff60ff90009fff90009f006fff60006f'
 PAGES = (0x7df4, 0x7e78, 0x7efc)
 
+# ---- gameplay changes (X031.BIN = level-up in battle, X033.BIN = level-up outside battle) ----
+# Each stat gain on level-up is  (per-level slope x 256 + rand(128) + rand(128)) >> 8 , where rand(128)
+# is 0..127.  The optional "max growth" makes both rolls return their highest value 127, i.e. every
+# level-up gives the best result the original game can roll -- what players get by reloading.
+# Pattern: jsr @r9 (rand) / mov r8,r4 / mov r0,r11 / jsr @r9 / mov r8,r4 / mov r10,r1 / add r11,r1 /
+#          mov r1,r4 / add r0,r4   -> each jsr becomes  mov #127,r0 .
+# The routine is there twice per file (unpromoted / promoted); found by pattern so every disc version works.
+_GROWTH_TAIL = '6483' '6b03' '{0}' '6483' '61a3' '31bc' '6413' '340c'
+GROWTH_RAND = '490b' + _GROWTH_TAIL.format('490b')
+GROWTH_FIXED_121 = 'e079' + _GROWTH_TAIL.format('e079')     # left by another mod (rolls fixed at 121)
+GROWTH_MAX = 'e07f' + _GROWTH_TAIL.format('e07f')
+
+# Garosh, 3rd promotion: HP curve 61 71 81 91 101 [12] 161 (start, Lv 4, 9, 14, 19, 29, 99).
+# The Lv 29 point is a data error (12 < 101), so every level from 20 to 29 subtracts about 8 HP.
+# The other two archers of the same final class (0x4C), Hayward and Kate, both have
+# 63 73 83 93 103 123 163: +20 from Lv 19 to Lv 29, then +40 to Lv 99.  Garosh's curve is theirs minus 2
+# everywhere else, so the missing point is 101 + 20 = 121 (also the median 1/3 step of all curves).
+GAROSH_BAD = '0a' '3d47515b65' '0c' 'a1'
+GAROSH_FIX = '0a' '3d47515b65' '79' 'a1'
+GAROSH_FILES = {'sc3': ('/X031.BIN', '/X033.BIN', '/X046.BIN'), 'pd': ('/X031.BIN', '/X033.BIN', '/X044.BIN', '/X046.BIN')}
+
 
 def grid_pages(scratch, table):
     jp = open(os.path.join(scratch, 'sc3jp', 'X032.BIN'), 'rb').read()
@@ -53,7 +74,7 @@ def main(scratch, x5root, rel):
     table = json.load(open(os.path.join(x5root, 'prefix_table.json'), encoding='utf-8'))
     # JP_QUAD/CN_QUAD in 1ST.BIN is the NOWLOAD.SPR sprite command: 192x34 "Now Loading" in the corner (JP)
     # vs the 320x224 full-screen 有愛漢化 splash (CN).  The patch keeps / restores the JP one.
-    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.0.2', discs={})
+    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.1.0', discs={})
     zf = zipfile.ZipFile(os.path.join(rel, 'patchdata.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9)
 
     def add(member, data):
@@ -91,6 +112,12 @@ def main(scratch, x5root, rel):
             # premium disc menus redrawn in Traditional Chinese (tools/pdmenu.py)
             for n, what in (('MODESEL', '特典選單'), ('MOVIESEL', '影片選擇畫面'), ('MOVSEL2', '影片選擇畫面 2')):
                 ops.append(dict(op='replace', file=f'/{n}.SPR', data=add(f'pd/{n}.SPR', open(os.path.join(WORK, 'pdmenu', f'{n}_tc.SPR'), 'rb').read()), what=what))
+        # gameplay: Garosh HP bug fix (always), max growth (only when the player ticks the option)
+        for f in GAROSH_FILES.get(disc, ()):
+            ops.append(dict(op='subst', file=f, olds=[GAROSH_BAD], new=GAROSH_FIX, soft=True, what='修正加洛修轉職後升級扣 HP'))
+        for f in ('/X031.BIN', '/X033.BIN'):
+            ops.append(dict(op='subst', file=f, olds=[GROWTH_RAND, GROWTH_FIXED_121], new=GROWTH_MAX, soft=True,
+                            option='max_growth', what='角色成長最大化'))
         # the 有愛漢化 boot splash (NOWLOAD.SPR) is no longer added: the original NOW LOADING screen stays
         man['discs'][disc] = dict(title=info['title'], detect=info['detect'], ops=ops)
     man['prefix_table'] = table

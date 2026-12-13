@@ -4,6 +4,7 @@
   python patcher.py                 開啟視窗介面
   python patcher.py [選項] A.cue B.cue ...
       --out 資料夾      輸出位置（預設：與原始 CUE 相同資料夾）
+      --max-growth      角色成長最大化（每次升級都取最佳結果，不用凹點）
 
 會自動辨識第一部／第二部／第三部／特典；原始檔案不會被修改，另外輸出
 純英數檔名的映像（SSF 等舊模擬器讀不了含日文或中文的檔名）：
@@ -54,13 +55,29 @@ def apply_port(data, op):
     raise PatchError('%s 不是可辨識的版本，無法套用「%s」。可能已被其他補丁修改。' % (op['file'], op.get('what', '')))
 
 
-def patch_disc(cue, z, man, out_dir=None, log=print, progress=None):
+def apply_subst(data, op):
+    """Replace every occurrence of any of op['olds'] with op['new'] (same length).
+    Returns (data, count); count 0 with op['new'] present means already as wanted, None means not found."""
+    new = bytes.fromhex(op['new'])
+    n = 0
+    for old in op['olds']:
+        o = bytes.fromhex(old)
+        n += data.count(o)
+        data = data.replace(o, new)
+    if n == 0 and new not in data:
+        return data, None
+    return data, n
+
+
+def patch_disc(cue, z, man, out_dir=None, log=print, progress=None, options=()):
     d = discmod.Disc(cue)
     key = identify(d, man)
     info = man['discs'][key]
     log('辨識結果：%s' % info['title'])
     repl = {}
     for op in info['ops']:
+        if op.get('option') and op['option'] not in options:
+            continue
         f = op['file']
         if f not in d.files:
             raise PatchError('光碟中找不到 %s' % f)
@@ -83,6 +100,15 @@ def patch_disc(cue, z, man, out_dir=None, log=print, progress=None):
             if st == 'already':
                 continue                      # already as wanted: leave the file alone
             repl[f] = new
+        elif kind == 'subst':
+            src = repl.get(f, d.read(f))
+            new, n = apply_subst(src, op)
+            if n is None:
+                if op.get('soft'):
+                    log('  略過「%s」（%s 不是可辨識的版本）' % (op.get('what', ''), f)); continue
+                raise PatchError('%s 不是可辨識的版本，無法套用「%s」' % (f, op.get('what', '')))
+            if n:
+                repl[f] = new; log('  %s（%s，%d 處）' % (op.get('what', ''), f, n))
         else:
             raise PatchError('未知的補丁項目 %s' % kind)
     stem = OUT_NAMES.get(key, 'SF3_%s_TC' % key)       # ASCII only: SSF reads CUE/BIN names in the ANSI code page
@@ -106,11 +132,13 @@ def patch_disc(cue, z, man, out_dir=None, log=print, progress=None):
 
 # ---------------------------------------------------------------- CLI
 def cli(args):
-    out = None; cues = []
+    out = None; cues = []; opts = set()
     it = iter(args)
     for a in it:
         if a == '--out':
             out = next(it)
+        elif a == '--max-growth':
+            opts.add('max_growth')
         else:
             cues.append(a)
     z, man = load_patch()
@@ -124,7 +152,7 @@ def cli(args):
                 p = i * 100 // max(n, 1)
                 if p >= last[0] + 10:
                     last[0] = p; print('  %d%%' % p)
-            patch_disc(c, z, man, out, progress=prog)
+            patch_disc(c, z, man, out, progress=prog, options=opts)
         except PatchError as e:
             ok = False; print('  失敗：', e)
         except Exception:
@@ -154,6 +182,8 @@ def gui():
     ttk.Entry(frm, textvariable=outv, width=60).grid(row=n, column=1, sticky='we')
     ttk.Button(frm, text='瀏覽…', command=lambda: outv.set(filedialog.askdirectory() or outv.get())).grid(row=n, column=2, padx=4)
     ttk.Label(frm, text='（留空＝與原始檔同資料夾；原始檔不會被修改）').grid(row=n + 1, column=1, sticky='w')
+    growv = tk.BooleanVar(value=False)
+    ttk.Checkbutton(frm, text='是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果', variable=growv).grid(row=n + 2, column=0, columnspan=3, sticky='w', pady=(6, 0))
     pb = ttk.Progressbar(frm, length=400, maximum=100); pb.grid(row=n + 3, column=0, columnspan=3, sticky='we', pady=4)
     txt = tk.Text(frm, height=12, width=80); txt.grid(row=n + 4, column=0, columnspan=3, sticky='nsew')
     btn = ttk.Button(frm, text='開始套用'); btn.grid(row=n + 5, column=0, columnspan=3, pady=6)
@@ -169,7 +199,7 @@ def gui():
         for c in cues:
             log('== ' + c)
             try:
-                patch_disc(c, z, man, outv.get() or None, log=log, progress=prog)
+                patch_disc(c, z, man, outv.get() or None, log=log, progress=prog, options={'max_growth'} if growv.get() else set())
             except PatchError as e:
                 errs += 1; log('  失敗：%s' % e)
             except Exception as e:
