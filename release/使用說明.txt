@@ -1,4 +1,4 @@
-﻿光明與黑暗III（Shining Force III）繁體中文化補丁 v1.1.1
+﻿光明與黑暗III（Shining Force III）繁體中文化補丁 v1.2.0
 =====================================================
 
 本補丁將 SEGA Saturn《Shining Force III》改為繁體中文，
