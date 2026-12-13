@@ -45,6 +45,17 @@ HAGANE_BAD = '00' '13161a1c1e' '1a' '37'
 HAGANE_FIX = '00' '13161a1c1e' '24' '37'
 HAGANE_FILES = {'sc1': ('/X031.BIN', '/X033.BIN', '/X046.BIN')}
 
+# Bernard (char 0x1A, class 0x05 -> 0x25): promoted AGI curve 15 19 23 26 28 32 37.  Promotion adds +3 AGI to
+# the Lv 10 value, and his unpromoted curve has 11 at Lv 10, so the start must be 14 -- the other 0x05 -> 0x25
+# character (char 4: 10 at Lv 10, start 13) follows that rule.  With 15 he actually starts 1 below the table and
+# gains exactly +1 per level up to the next point; with 14 he reaches the table's 19 as designed (reported in
+# issue #3).  Later points and his 3rd class (start = promoted Lv 20 point + 3, like everyone in class 0x4C)
+# already agree, so only this byte changes.  The record is preceded by his DEF curve, which makes it unique.
+BERNARD_BAD = '030f1721292f333c' '03' '0f' '13171a1c2025'
+BERNARD_FIX = '030f1721292f333c' '03' '0e' '13171a1c2025'
+BERNARD_FILES = {'sc2': ('/X031.BIN', '/X033.BIN', '/X046.BIN'), 'sc3': ('/X031.BIN', '/X033.BIN', '/X046.BIN'),
+                 'pd': ('/X031.BIN', '/X033.BIN', '/X044.BIN', '/X046.BIN')}
+
 # ---- experimental options in X013.BIN (battle action results); every pattern is unique on all seven discs ----
 # EXP and coins of an action are scaled by the friendship bonus:  value * (100 + bonus) / 100 , bonus 0..15.
 # The /100 is  dmuls.l by 0x51EB851F, then shar r1 five times.  Dropping one shar (-> nop) divides by 50,
@@ -144,6 +155,8 @@ def main(scratch, x5root, rel):
             ops.append(dict(op='subst', file=f, olds=[GAROSH_BAD], new=GAROSH_FIX, soft=True, what='修正加洛修轉職後升級扣 HP'))
         for f in HAGANE_FILES.get(disc, ()):
             ops.append(dict(op='subst', file=f, olds=[HAGANE_BAD], new=HAGANE_FIX, soft=True, what='修正鋼升級時 MP 不成長'))
+        for f in BERNARD_FILES.get(disc, ()):
+            ops.append(dict(op='subst', file=f, olds=[BERNARD_BAD], new=BERNARD_FIX, soft=True, what='修正巴納德轉職後速度起始值'))
         for f in ('/X031.BIN', '/X033.BIN'):
             ops.append(dict(op='subst', file=f, olds=[GROWTH_RAND, GROWTH_FIXED_121], new=GROWTH_MAX, soft=True,
                             option='max_growth', what='角色成長最大化'))
