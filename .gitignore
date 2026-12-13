@@ -1,0 +1,18 @@
+# build scratch and outputs (made from your own disc images)
+work/
+release/SF3_TC_Patch/
+release/dist/
+
+# original game assets extracted by tools/prepare_assets.py: never committed
+data/*.SPR
+
+# binaries are published on the Releases page
+*.exe
+*.bin
+*.BIN
+*.cue
+*.iso
+*.zip
+
+__pycache__/
+*.pyc
