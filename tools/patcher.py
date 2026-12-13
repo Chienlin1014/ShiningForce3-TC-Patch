@@ -105,7 +105,7 @@ def patch_disc(cue, z, man, out_dir=None, log=print, progress=None, options=()):
             new, n = apply_subst(src, op)
             if n is None:
                 if op.get('soft'):
-                    log('  略過「%s」（%s 不是可辨識的版本）' % (op.get('what', ''), f)); continue
+                    log('  略過「%s」（%s 已被其他補丁改動）' % (op.get('what', ''), f)); continue
                 raise PatchError('%s 不是可辨識的版本，無法套用「%s」' % (f, op.get('what', '')))
             if n:
                 repl[f] = new; log('  %s（%s，%d 處）' % (op.get('what', ''), f, n))

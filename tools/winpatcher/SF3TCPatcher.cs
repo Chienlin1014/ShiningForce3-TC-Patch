@@ -673,7 +673,7 @@ namespace SF3TC
                         int n = ApplySubst(ref src, op);
                         if (n < 0)
                         {
-                            if (op.ContainsKey("soft") && (bool)op["soft"]) { log(string.Format("  略過「{0}」（{1} 不是可辨識的版本）", what, file)); continue; }
+                            if (op.ContainsKey("soft") && (bool)op["soft"]) { log(string.Format("  略過「{0}」（{1} 已被其他補丁改動）", what, file)); continue; }
                             throw new PatchError(string.Format("{0} 不是可辨識的版本，無法套用「{1}」", file, what));
                         }
                         if (n > 0) { repl[file] = src; log(string.Format("  {0}（{1}，{2} 處）", what, file, n)); }

@@ -37,6 +37,14 @@ GAROSH_BAD = '0a' '3d47515b65' '0c' 'a1'
 GAROSH_FIX = '0a' '3d47515b65' '79' 'a1'
 GAROSH_FILES = {'sc3': ('/X031.BIN', '/X033.BIN', '/X046.BIN'), 'pd': ('/X031.BIN', '/X033.BIN', '/X044.BIN', '/X046.BIN')}
 
+# Hagane (char 17, class 0x2C, joins promoted), Scenario 1 only: MP curve 19 22 26 28 30 [26] 55.
+# The Lv 29 point is below the Lv 19 one, so from Lv 20 to 29 he gains almost no MP.
+# Sega's own tables on Scenario 2, 3 and the Premium Disc carry the same curve with 36 there,
+# so Scenario 1 gets that value.  The table is in X031 / X033 (level up) and X046.
+HAGANE_BAD = '00' '13161a1c1e' '1a' '37'
+HAGANE_FIX = '00' '13161a1c1e' '24' '37'
+HAGANE_FILES = {'sc1': ('/X031.BIN', '/X033.BIN', '/X046.BIN')}
+
 
 def grid_pages(scratch, table):
     jp = open(os.path.join(scratch, 'sc3jp', 'X032.BIN'), 'rb').read()
@@ -115,6 +123,8 @@ def main(scratch, x5root, rel):
         # gameplay: Garosh HP bug fix (always), max growth (only when the player ticks the option)
         for f in GAROSH_FILES.get(disc, ()):
             ops.append(dict(op='subst', file=f, olds=[GAROSH_BAD], new=GAROSH_FIX, soft=True, what='修正加洛修轉職後升級扣 HP'))
+        for f in HAGANE_FILES.get(disc, ()):
+            ops.append(dict(op='subst', file=f, olds=[HAGANE_BAD], new=HAGANE_FIX, soft=True, what='修正鋼升級時 MP 不成長'))
         for f in ('/X031.BIN', '/X033.BIN'):
             ops.append(dict(op='subst', file=f, olds=[GROWTH_RAND, GROWTH_FIXED_121], new=GROWTH_MAX, soft=True,
                             option='max_growth', what='角色成長最大化'))
