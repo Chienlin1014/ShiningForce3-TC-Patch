@@ -53,7 +53,7 @@ def main(scratch, x5root, rel):
     table = json.load(open(os.path.join(x5root, 'prefix_table.json'), encoding='utf-8'))
     # JP_QUAD/CN_QUAD in 1ST.BIN is the NOWLOAD.SPR sprite command: 192x34 "Now Loading" in the corner (JP)
     # vs the 320x224 full-screen 有愛漢化 splash (CN).  The patch keeps / restores the JP one.
-    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.0.1', discs={})
+    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.0.2', discs={})
     zf = zipfile.ZipFile(os.path.join(rel, 'patchdata.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9)
 
     def add(member, data):

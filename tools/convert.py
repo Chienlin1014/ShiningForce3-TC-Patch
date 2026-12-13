@@ -271,11 +271,11 @@ def fix_positional(nb, disc, only=None):
 POST_FIXES = {
     'all': [(re.compile('好象'), '好像'), (re.compile('能象翼龍'), '能像翼龍'), (re.compile('(?<=[帝川])后(?=，)'), '後'),
             (re.compile('干脆'), '乾脆'), (re.compile('每天干勁'), '每天幹勁'), (re.compile('制造'), '製造'),
-            (re.compile('(?<=是)隻(?=[要有能是])'), '只'), (re.compile('份子'), '分子'),
+            (re.compile('(?<=是)隻(?=[要有能是])'), '只'), (re.compile('份子'), '分子'), (re.compile('螺旋漿'), '螺旋槳'),
             # レインブラッド = 血雨部隊 (user's choice); control codes inside the old name move before 部隊
             (re.compile(r'血雨((?:\{[^}]*\})*)暗((?:\{[^}]*\})*)殺((?:\{[^}]*\})*)[團者]'), lambda m: '血雨' + ''.join(m.groups()) + '部隊')],
     # one Japanese name, two renderings between the discs
-    'sc1': [(re.compile('冰凍吐息'), '冰雪吐息'), (re.compile('精力的麵包'), '元氣麵包'), (re.compile('醒悟的蜂蜜'), '開悟蜂蜜'),
+    'sc1': [(re.compile('鼻沸蟲'), '鼻涕蟲'), (re.compile('冰凍吐息'), '冰雪吐息'), (re.compile('精力的麵包'), '元氣麵包'), (re.compile('醒悟的蜂蜜'), '開悟蜂蜜'),
             (re.compile('0P片頭影像'), 'OP片頭影像')],
     'sc2': [(re.compile('^結尾$'), '尾聲')],
     'sc3': [(re.compile('卡迪亞拉'), '卡迪亞納'), (re.compile('^破法$'), '海嘯')],
