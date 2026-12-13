@@ -5,6 +5,9 @@
   python patcher.py [選項] A.cue B.cue ...
       --out 資料夾      輸出位置（預設：與原始 CUE 相同資料夾）
       --max-growth      角色成長最大化（每次升級都取最佳結果，不用凹點）
+      --pd-portraits    第三部改用特典光碟重畫的光轉頭像（7 人）。需要你自己擁有的
+                        特典光碟映像：一起列出特典的 CUE，或用 --pd-source 指定
+      --pd-source 檔案  只讀取頭像用的特典光碟 CUE（不會套用特典光碟）
     實驗性功能（未經完整實機測試，使用前請先備份存檔）：
       --exp-x2          打怪經驗值 2 倍
       --gold-x2         打怪金錢 2 倍
@@ -18,7 +21,9 @@
 import os, sys, json, zipfile, hashlib, traceback
 
 # optional changes: (command-line flag, option name in the manifest, check box text)
-OPTIONS = [('--max-growth', 'max_growth', '是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果')]
+OPTIONS = [('--max-growth', 'max_growth', '是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果'),
+           ('--pd-portraits', 'pd_portraits', '第三部改用特典光碟重畫的光轉頭像（丹達烈、愛鈴、坎貝爾、艾科爾等 7 人）')]
+PD_NOTE = '※ 頭像取自特典光碟，補丁本身不附帶：必須自己擁有特典光碟映像，並在上方「特典光碟」欄選擇'
 EXPERIMENTAL = [('--exp-x2', 'exp_x2', '打怪經驗值 2 倍'),
                 ('--gold-x2', 'gold_x2', '打怪金錢 2 倍'),
                 ('--friend-x2', 'friend_x2', '同伴好感度加點 2 倍'),
@@ -29,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(sys.argv[0] if getattr(sys, 'frozen', Fal
 sys.path.insert(0, HERE)
 import disc as discmod  # noqa: E402
 import x5  # noqa: E402
+import portraits  # noqa: E402
 
 PATCHDATA = os.path.join(HERE, 'patchdata.zip')
 
@@ -82,7 +88,7 @@ def apply_subst(data, op):
     return data, n
 
 
-def patch_disc(cue, z, man, out_dir=None, log=print, progress=None, options=()):
+def patch_disc(cue, z, man, out_dir=None, log=print, progress=None, options=(), pd_source=None):
     d = discmod.Disc(cue)
     key = identify(d, man)
     info = man['discs'][key]
@@ -122,6 +128,20 @@ def patch_disc(cue, z, man, out_dir=None, log=print, progress=None, options=()):
                 raise PatchError('%s 不是可辨識的版本，無法套用「%s」' % (f, op.get('what', '')))
             if n:
                 repl[f] = new; log('  %s（%s，%d 處）' % (op.get('what', ''), f, n))
+        elif kind == 'pd_portraits':
+            if not pd_source:
+                raise PatchError('要換特典光轉頭像，必須提供你自己擁有的特典光碟映像（CUE）')
+            pd = discmod.Disc(pd_source)
+            try:
+                if identify(pd, man) != 'pd':
+                    raise PatchError('指定的特典光碟不是光明與黑暗III 特典光碟：%s' % pd_source)
+                new = portraits.build(op, lambda f: repl.get(f, d.read(f)), pd.read)
+            except portraits.PortraitError as e:
+                raise PatchError(str(e))
+            finally:
+                pd.f.close()
+            repl.update(new)
+            log('  %s（%d 個檔案）' % (op.get('what', ''), len(new)) if new else '  特典光轉頭像已經換過')
         else:
             raise PatchError('未知的補丁項目 %s' % kind)
     stem = OUT_NAMES.get(key, 'SF3_%s_TC' % key)       # ASCII only: SSF reads CUE/BIN names in the ANSI code page
@@ -143,18 +163,36 @@ def patch_disc(cue, z, man, out_dir=None, log=print, progress=None, options=()):
     return oc
 
 
+def find_pd(cues, man):
+    for c in cues:
+        try:
+            d = discmod.Disc(c)
+            try:
+                if identify(d, man) == 'pd':
+                    return c
+            finally:
+                d.f.close()
+        except Exception:
+            pass
+    return None
+
+
 # ---------------------------------------------------------------- CLI
 def cli(args):
-    out = None; cues = []; opts = set()
+    out = None; cues = []; opts = set(); pd_source = None
     it = iter(args)
     for a in it:
         if a == '--out':
             out = next(it)
+        elif a == '--pd-source':
+            pd_source = next(it)
         elif a in FLAGS:
             opts.add(FLAGS[a])
         else:
             cues.append(a)
     z, man = load_patch()
+    if 'pd_portraits' in opts and not pd_source:
+        pd_source = find_pd(cues, man)
     ok = True
     for c in cues:
         print('==', c)
@@ -165,7 +203,7 @@ def cli(args):
                 p = i * 100 // max(n, 1)
                 if p >= last[0] + 10:
                     last[0] = p; print('  %d%%' % p)
-            patch_disc(c, z, man, out, progress=prog, options=opts)
+            patch_disc(c, z, man, out, progress=prog, options=opts, pd_source=pd_source)
         except PatchError as e:
             ok = False; print('  失敗：', e)
         except Exception:
@@ -202,10 +240,14 @@ def gui():
             ttk.Label(frm, text='實驗性功能（未經完整實機測試，使用前請先備份存檔）：').grid(row=r, column=0, columnspan=3, sticky='w', pady=(6, 0)); r += 1
         v = tk.BooleanVar(value=False); optv.append((o, v))
         ttk.Checkbutton(frm, text=label, variable=v).grid(row=r, column=0, columnspan=3, sticky='w', pady=(6 if i == 0 else 0, 0)); r += 1
+        if o == 'pd_portraits':
+            ttk.Label(frm, text=PD_NOTE, foreground='#a00000').grid(row=r, column=0, columnspan=3, sticky='w', padx=(20, 0)); r += 1
     n = r - 3
     pb = ttk.Progressbar(frm, length=400, maximum=100); pb.grid(row=n + 3, column=0, columnspan=3, sticky='we', pady=4)
     txt = tk.Text(frm, height=12, width=80); txt.grid(row=n + 4, column=0, columnspan=3, sticky='nsew')
     btn = ttk.Button(frm, text='開始套用'); btn.grid(row=n + 5, column=0, columnspan=3, pady=6)
+
+    pd_cue = None
 
     def log(s):
         root.after(0, lambda: (txt.insert('end', s + '\n'), txt.see('end')))
@@ -218,7 +260,8 @@ def gui():
         for c in cues:
             log('== ' + c)
             try:
-                patch_disc(c, z, man, outv.get() or None, log=log, progress=prog, options={o for o, v in optv if v.get()})
+                patch_disc(c, z, man, outv.get() or None, log=log, progress=prog, options={o for o, v in optv if v.get()},
+                           pd_source=pd_cue)
             except PatchError as e:
                 errs += 1; log('  失敗：%s' % e)
             except Exception as e:
@@ -227,9 +270,14 @@ def gui():
                                messagebox.showinfo('完成', '全部完成' if not errs else '有 %d 片失敗，請看訊息' % errs)))
 
     def start():
+        nonlocal pd_cue
         cues = [v.get() for v in rows if v.get().strip()]
         if not cues:
             messagebox.showwarning('提示', '請至少選擇一片光碟的 CUE 檔'); return
+        keys = list(man['discs'])
+        pd_cue = rows[keys.index('pd')].get().strip() or None
+        if dict(optv)['pd_portraits'].get() and rows[keys.index('sc3')].get().strip() and not pd_cue:
+            messagebox.showwarning('提示', '要換特典光轉頭像，必須在「特典光碟」欄選擇你自己擁有的特典光碟映像。'); return
         btn.configure(state='disabled'); txt.delete('1.0', 'end')
         threading.Thread(target=work, args=(cues,), daemon=True).start()
     btn.configure(command=start)

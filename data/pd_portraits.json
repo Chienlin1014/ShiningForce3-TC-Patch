@@ -1,0 +1,109 @@
+{
+ "face64": {
+  "/FACE64A.DAT": [
+   5,
+   8,
+   23,
+   26
+  ],
+  "/FACE64B.DAT": [
+   5,
+   8
+  ],
+  "/FACE64C.DAT": [
+   11
+  ],
+  "/FACE64D.DAT": [
+   5,
+   8,
+   23,
+   26,
+   65,
+   68,
+   131
+  ]
+ },
+ "face32": {
+  "/FACE32A.DAT": [
+   2,
+   6,
+   26,
+   30
+  ],
+  "/FACE32B.DAT": [
+   82,
+   86
+  ],
+  "/FACE32C.DAT": [
+   30,
+   170
+  ],
+  "/FACE32D.DAT": [
+   2,
+   6,
+   26,
+   30,
+   82,
+   86,
+   170
+  ]
+ },
+ "face32_src": "/FACE32D.DAT",
+ "kao": [
+  "/KAO000.DAT",
+  "/KAO001.DAT",
+  "/KAO006.DAT",
+  "/KAO007.DAT",
+  "/KAO020.DAT",
+  "/KAO021.DAT",
+  "/KAO042.DAT"
+ ],
+ "src_sha1": {
+  "/FACE64A.DAT": "1881029ab7650e96895a8efde6775d35b45d21e7",
+  "/FACE64B.DAT": "83eebd2a88724b507f3af4f06af04b1f32b8dea0",
+  "/FACE64C.DAT": "7bff0a6c1975c36710e09c3f00b54bcefe8bbd56",
+  "/FACE64D.DAT": "a8bc1979c41b5869bacf891f30beead24c0a2b8b",
+  "/FACE32D.DAT": "a6189f4f73c12ce2ac9b0009f2fd867c0930dfad",
+  "/KAO000.DAT": "646c4a49591cc01ba8a0276cf6b75ef3d368c853",
+  "/KAO001.DAT": "67aa9c9c7ce9f963805ec37ba1bd0af57798a311",
+  "/KAO006.DAT": "a9b9f63fb3651a9c122861fedf352b08d2d258f5",
+  "/KAO007.DAT": "67d7cdaf3968a607b920faebd02996881c4782d7",
+  "/KAO020.DAT": "6740af1f8e32003d834c6d2c9d8368d27edb59ae",
+  "/KAO021.DAT": "c69a3cd883b71323b945fb39bb958881bf2a9a9d",
+  "/KAO042.DAT": "440b1b877ef9489187ff4ab2c16871ce6e52c765"
+ },
+ "dst_sha1": {
+  "/FACE64A.DAT": "d863a983c42e574176cb1bf2b1bb443b8bb0a260",
+  "/FACE64B.DAT": "a0e7de13631d8d553766c9079faa5d8e175ae70d",
+  "/FACE64C.DAT": "c3711af565b7ac2e454ccf4964eee66be0089cb5",
+  "/FACE64D.DAT": "8d93d0d1c83e9703ba779f45eaf85b38ba874524",
+  "/FACE32A.DAT": "4c9d9b9dcad4133bf7544451b93c577a9cfac3cc",
+  "/FACE32B.DAT": "99def371672b3f65f3a966383a2573a777e9afbd",
+  "/FACE32C.DAT": "8b8b6bcc9c1aef99d1788a3a4eea12d1d917a599",
+  "/FACE32D.DAT": "e2acaebe85299f2a9dfbe1bd2d4876ea9d8a0a47",
+  "/KAO000.DAT": "a8fafb78c67e2007e7e5677ee193967da0266332",
+  "/KAO001.DAT": "1a6060d4c4a360d73992f2d43818c5ccb61f6d11",
+  "/KAO006.DAT": "e03e07d2c2c2731f7ce7700cc39ba7c9ca2273fe",
+  "/KAO007.DAT": "0dd80af4f20f79e763dd919ea25ddd0fa90d5d75",
+  "/KAO020.DAT": "642885d6fbc88d2700b5da6e96c39814bf89306e",
+  "/KAO021.DAT": "b9fc88bde6cbcbef34f30df1ec614a4e1249b4ac",
+  "/KAO042.DAT": "61eddee7738b0f8123e327f9de1978a0caf4790e"
+ },
+ "out_sha1": {
+  "/FACE64A.DAT": "1881029ab7650e96895a8efde6775d35b45d21e7",
+  "/FACE64B.DAT": "83eebd2a88724b507f3af4f06af04b1f32b8dea0",
+  "/FACE64C.DAT": "432e65c9bb04f3d2c2f9630459c6a2a930d9cce3",
+  "/FACE64D.DAT": "2de57e244ca82b7ae16c62b96a079d5d27fc29b2",
+  "/FACE32A.DAT": "29f7ecc7a731dd57b31f4a739edef2cb0bea41ff",
+  "/FACE32B.DAT": "bf51ea0a6a995fad55baf34c4b293a4ec912b2b0",
+  "/FACE32C.DAT": "d45c0945ecb9e2884b4710ca66e62c8332263ce6",
+  "/FACE32D.DAT": "96e848e531f2105fa0136c69123aa64f52f5c4d3",
+  "/KAO000.DAT": "646c4a49591cc01ba8a0276cf6b75ef3d368c853",
+  "/KAO001.DAT": "67aa9c9c7ce9f963805ec37ba1bd0af57798a311",
+  "/KAO006.DAT": "a9b9f63fb3651a9c122861fedf352b08d2d258f5",
+  "/KAO007.DAT": "67d7cdaf3968a607b920faebd02996881c4782d7",
+  "/KAO020.DAT": "6740af1f8e32003d834c6d2c9d8368d27edb59ae",
+  "/KAO021.DAT": "c69a3cd883b71323b945fb39bb958881bf2a9a9d",
+  "/KAO042.DAT": "440b1b877ef9489187ff4ab2c16871ce6e52c765"
+ }
+}

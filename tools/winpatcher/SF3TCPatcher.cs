@@ -3,7 +3,7 @@
 //   csc /target:winexe /codepage:65001 /optimize /r:System.IO.Compression.dll /r:System.Web.Extensions.dll
 //       /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:SF3_TC_Patcher.exe SF3TCPatcher.cs
 // Usage: double-click (window), drop CUE files on the exe (window, pre-filled), or
-//   SF3_TC_Patcher.exe --cli [--out folder] [--max-growth] [--exp-x2] [--gold-x2] [--friend-x2] [--friend-nodrop] a.cue b.cue ...
+//   SF3_TC_Patcher.exe --cli [--out folder] [--max-growth] [--pd-portraits [--pd-source pd.cue]] [--exp-x2] [--gold-x2] [--friend-x2] [--friend-nodrop] a.cue b.cue ...
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -491,6 +491,191 @@ namespace SF3TC
         }
     }
 
+    // ------------------------------------------------------------------ Premium Disc portraits (tools/portraits.py)
+    // Scenario 3 option: the redrawn third-class portraits are read from the player's own Premium Disc; the
+    // manifest names the pieces and carries SHA-1 sums, none of the art.  Same algorithm as the Python version,
+    // so the results match the sums byte for byte.
+    static class Portraits
+    {
+        public static string Sha1(byte[] b)
+        {
+            using (var h = System.Security.Cryptography.SHA1.Create())
+                return string.Concat(h.ComputeHash(b).Select(x => x.ToString("x2")));
+        }
+        static int U16(byte[] b, int o) { return (b[o] << 8) | b[o + 1]; }
+        static uint U32(byte[] b, int o) { return (uint)((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]); }
+
+        // one compressed 32x32 picture at pos -> 1024 pixels, or null when it does not decode
+        static byte[] Unpack32(byte[] src, int pos, int limit)
+        {
+            var o = new List<int>();
+            while (true)
+            {
+                if (pos + 2 > src.Length) return null;
+                int ctrl = U16(src, pos); pos += 2;
+                for (int bit = 15; bit >= 0; bit--)
+                {
+                    if (pos + 2 > src.Length) return null;
+                    int w = U16(src, pos); pos += 2;
+                    if (((ctrl >> bit) & 1) != 0)
+                    {
+                        int dist = w >> 5;
+                        if (dist == 0)
+                        {
+                            if (o.Count != 512 || pos > limit) return null;
+                            byte[] r = new byte[1024];
+                            for (int i = 0; i < 512; i++) { r[i * 2] = (byte)(o[i] >> 8); r[i * 2 + 1] = (byte)o[i]; }
+                            return r;
+                        }
+                        if (dist > o.Count) return null;
+                        for (int k = 0; k < (w & 31) + 2; k++) o.Add(o[o.Count - dist]);
+                    }
+                    else o.Add(w);
+                    if (o.Count > 512) return null;
+                }
+            }
+        }
+
+        static byte[] Pack32(byte[] px)
+        {
+            int[] w = new int[512];
+            for (int i = 0; i < 512; i++) w[i] = U16(px, i * 2);
+            var items = new List<int[]>();
+            int at = 0;
+            while (at < 512)
+            {
+                int bd = 0, bn = 0;
+                for (int dist = 1; dist <= Math.Min(at, 2047); dist++)
+                {
+                    int n = 0;
+                    while (n < 33 && at + n < 512 && w[at + n] == w[at + n - dist]) n++;
+                    if (n > bn) { bd = dist; bn = n; }
+                }
+                if (bn >= 2) { items.Add(new[] { 1, (bd << 5) | (bn - 2) }); at += bn; }
+                else { items.Add(new[] { 0, w[at] }); at++; }
+            }
+            items.Add(new[] { 1, 0 });
+            var o = new List<byte>();
+            for (int k = 0; k < items.Count; k += 16)
+            {
+                int ctrl = 0, cnt = Math.Min(16, items.Count - k);
+                for (int j = 0; j < cnt; j++) ctrl |= items[k + j][0] << (15 - j);
+                o.Add((byte)(ctrl >> 8)); o.Add((byte)ctrl);
+                for (int j = 0; j < cnt; j++) { o.Add((byte)(items[k + j][1] >> 8)); o.Add((byte)items[k + j][1]); }
+            }
+            return o.ToArray();
+        }
+
+        class Small { public uint[] Table = new uint[256]; public int[] Pal = new int[256]; public Dictionary<int, int[]> Span = new Dictionary<int, int[]>(); public Dictionary<int, byte[]> Px = new Dictionary<int, byte[]>(); }
+
+        static Small Read32(byte[] d)
+        {
+            var s = new Small();
+            for (int i = 0; i < 256; i++) { s.Table[i] = U32(d, i * 4); s.Pal[i] = U16(d, 0x400 + i * 2); }
+            var starts = s.Table.Where(x => x != 0xFFFFFFFF).Select(x => (int)x).Distinct().OrderBy(x => x).ToList();
+            for (int slot = 0; slot < 256; slot++)
+            {
+                if (s.Table[slot] == 0xFFFFFFFF) continue;
+                int o = (int)s.Table[slot], k = starts.IndexOf(o);
+                int end = k + 1 < starts.Count ? starts[k + 1] : d.Length;
+                byte[] px = Unpack32(d, o, end);
+                if (px == null)
+                {
+                    if (end - o < 0x400) throw new PatchError("小頭像資料無法解讀");
+                    px = new byte[0x400]; Buffer.BlockCopy(d, o, px, 0, 0x400);     // stored uncompressed
+                }
+                s.Span[slot] = new[] { o, end }; s.Px[slot] = px;
+            }
+            return s;
+        }
+
+        static byte[] Remap(byte[] px, int[] sp, int[] dp)
+        {
+            var cache = new Dictionary<int, int>();
+            byte[] o = new byte[px.Length];
+            for (int i = 0; i < px.Length; i++)
+            {
+                int b = px[i];
+                if (b == 0) continue;
+                int best;
+                if (!cache.TryGetValue(b, out best))
+                {
+                    int r = sp[b] & 31, g = (sp[b] >> 5) & 31, bl = (sp[b] >> 10) & 31;
+                    best = 1; int be = -1;
+                    for (int k = 1; k < 256; k++)
+                    {
+                        int dr = (dp[k] & 31) - r, dg = ((dp[k] >> 5) & 31) - g, db = ((dp[k] >> 10) & 31) - bl;
+                        int e = dr * dr + dg * dg + db * db;
+                        if (be < 0 || e < be) { best = k; be = e; }
+                    }
+                    cache[b] = best;
+                }
+                o[i] = (byte)best;
+            }
+            return o;
+        }
+
+        static byte[] Replace32(byte[] dst, byte[] src, IEnumerable<int> slots)
+        {
+            Small a = Read32(dst), b = Read32(src);
+            var nw = new Dictionary<int, byte[]>();
+            foreach (int s in slots) nw[s] = Pack32(Remap(b.Px[s], b.Pal, a.Pal));
+            var o = new List<byte>(dst.Take(0x600));
+            var pos = new Dictionary<uint, int>();
+            foreach (uint off in a.Table.Where(x => x != 0xFFFFFFFF).Distinct().OrderBy(x => x))
+            {
+                int slot = Array.IndexOf(a.Table, off);
+                pos[off] = o.Count;
+                if (nw.ContainsKey(slot)) o.AddRange(nw[slot]);
+                else o.AddRange(dst.Skip((int)off).Take(a.Span[slot][1] - (int)off));
+            }
+            byte[] r = o.ToArray();
+            for (int slot = 0; slot < 256; slot++)
+            {
+                if (a.Table[slot] == 0xFFFFFFFF) continue;
+                int p = pos[a.Table[slot]];
+                r[slot * 4] = (byte)(p >> 24); r[slot * 4 + 1] = (byte)(p >> 16); r[slot * 4 + 2] = (byte)(p >> 8); r[slot * 4 + 3] = (byte)p;
+            }
+            return r;
+        }
+
+        static IEnumerable<int> Ints(object o) { return ((IEnumerable)o).Cast<object>().Select(x => Convert.ToInt32(x)); }
+
+        public static Dictionary<string, byte[]> Build(Dictionary<string, object> op, Func<string, byte[]> readSc3, Func<string, byte[]> readPd)
+        {
+            var srcSum = (Dictionary<string, object>)op["src_sha1"];
+            var dstSum = (Dictionary<string, object>)op["dst_sha1"];
+            var outSum = (Dictionary<string, object>)op["out_sha1"];
+            var f64 = (Dictionary<string, object>)op["face64"];
+            var f32 = (Dictionary<string, object>)op["face32"];
+            var src = new Dictionary<string, byte[]>();
+            var bad = new List<string>();
+            foreach (var kv in srcSum) { src[kv.Key] = readPd(kv.Key); if (Sha1(src[kv.Key]) != (string)kv.Value) bad.Add(kv.Key); }
+            if (bad.Count > 0) throw new PatchError("特典光碟的頭像檔和預期不同（" + string.Join(", ", bad) + "），請使用未經修改的特典光碟映像");
+            var res = new Dictionary<string, byte[]>();
+            byte[] s32 = src[(string)op["face32_src"]];
+            foreach (var kv in dstSum)
+            {
+                string f = kv.Key;
+                byte[] cur = readSc3(f);
+                string h = Sha1(cur);
+                if (h == (string)outSum[f]) continue;                 // already done
+                if (h != (string)kv.Value) throw new PatchError("第三部的 " + f + " 不是可辨識的版本");
+                byte[] nw;
+                if (f64.ContainsKey(f))
+                {
+                    nw = (byte[])cur.Clone();
+                    foreach (int k in Ints(f64[f])) Buffer.BlockCopy(src[f], k * 8192, nw, k * 8192, 8192);
+                }
+                else if (f32.ContainsKey(f)) nw = Replace32(cur, s32, Ints(f32[f]));
+                else nw = src[f];                                     // KAO: whole file
+                if (Sha1(nw) != (string)outSum[f]) throw new PatchError(f + " 換頭像後的結果和預期不同");
+                res[f] = nw;
+            }
+            return res;
+        }
+    }
+
     // ------------------------------------------------------------------ patch logic
     class Patcher
     {
@@ -533,6 +718,15 @@ namespace SF3TC
         public string IdentifyCue(string cue)
         {
             using (var d = new Disc(cue)) return Identify(d);
+        }
+
+        public string FindPd(IEnumerable<string> cues)
+        {
+            foreach (string c in cues)
+            {
+                try { if (IdentifyCue(c) == "pd") return c; } catch (Exception) { }
+            }
+            return null;
         }
 
         static byte[] Hex(string s)
@@ -630,7 +824,7 @@ namespace SF3TC
             return count;
         }
 
-        public string PatchDisc(string cue, string outDir, Action<string> log, Action<int, int> progress, ICollection<string> options = null)
+        public string PatchDisc(string cue, string outDir, Action<string> log, Action<int, int> progress, ICollection<string> options = null, string pdSource = null)
         {
             string key, outBin, outCue;
             var repl = new Dictionary<string, byte[]>();
@@ -678,6 +872,18 @@ namespace SF3TC
                         }
                         if (n > 0) { repl[file] = src; log(string.Format("  {0}（{1}，{2} 處）", what, file, n)); }
                     }
+                    else if (kind == "pd_portraits")
+                    {
+                        if (string.IsNullOrEmpty(pdSource)) throw new PatchError("要換特典光轉頭像，必須提供你自己擁有的特典光碟映像（CUE）");
+                        Dictionary<string, byte[]> nw;
+                        using (var pd = new Disc(pdSource))
+                        {
+                            if (Identify(pd) != "pd") throw new PatchError("指定的特典光碟不是光明與黑暗III 特典光碟：" + pdSource);
+                            nw = Portraits.Build(op, f => repl.ContainsKey(f) ? repl[f] : d.Read(f), f => pd.Read(f));
+                        }
+                        foreach (var kv in nw) repl[kv.Key] = kv.Value;
+                        log(nw.Count > 0 ? string.Format("  {0}（{1} 個檔案）", op.ContainsKey("what") ? (string)op["what"] : "", nw.Count) : "  特典光轉頭像已經換過");
+                    }
                     else throw new PatchError("未知的補丁項目 " + kind);
                 }
                 string stem = OutNames.ContainsKey(key) ? OutNames[key] : "SF3_" + key + "_TC";
@@ -717,15 +923,18 @@ namespace SF3TC
         // optional changes: option name in the manifest, check box text; the experimental ones after the first
         static readonly string[,] Options = {
             { "max_growth", "是否要讓角色成長最大化（不用凹點）？　每次升級都取遊戲可能的最佳結果" },
+            { "pd_portraits", "第三部改用特典光碟重畫的光轉頭像（丹達烈、愛鈴、坎貝爾、艾科爾等 7 人）" },
             { "exp_x2", "打怪經驗值 2 倍" },
             { "gold_x2", "打怪金錢 2 倍" },
             { "friend_x2", "同伴好感度加點 2 倍" },
             { "friend_nodrop", "摯友判定失敗時不扣好感度（原版失敗會扣 10 點）" },
         };
         public static readonly Dictionary<string, string> Flags = new Dictionary<string, string> {
-            { "--max-growth", "max_growth" }, { "--exp-x2", "exp_x2" }, { "--gold-x2", "gold_x2" },
+            { "--max-growth", "max_growth" }, { "--pd-portraits", "pd_portraits" }, { "--exp-x2", "exp_x2" }, { "--gold-x2", "gold_x2" },
             { "--friend-x2", "friend_x2" }, { "--friend-nodrop", "friend_nodrop" },
         };
+        const int FirstExperimental = 2;
+        public const string PdNote = "※ 頭像取自特典光碟，補丁本身不附帶：必須自己擁有特典光碟映像，並在上方「特典光碟」欄選擇";
         List<CheckBox> optBoxes = new List<CheckBox>();
 
         public MainForm(Patcher p, string[] pre)
@@ -760,11 +969,14 @@ namespace SF3TC
             tl.RowCount++;
             for (int i = 0; i < Options.GetLength(0); i++)
             {
-                if (i == 1)
+                if (i == FirstExperimental)
                     AddSpan(tl, new Label { Text = "實驗性功能（未經完整實機測試，使用前請先備份存檔）：", AutoSize = true, ForeColor = Color.DarkRed, Margin = new Padding(3, 8, 3, 0) });
-                var cb = new CheckBox { Text = Options[i, 1], Tag = Options[i, 0], AutoSize = true, Margin = new Padding(i == 0 ? 3 : 15, i == 0 ? 8 : 2, 3, 0) };
+                bool exp = i >= FirstExperimental;
+                var cb = new CheckBox { Text = Options[i, 1], Tag = Options[i, 0], AutoSize = true, Margin = new Padding(exp ? 15 : 3, i == 0 ? 8 : 2, 3, 0) };
                 optBoxes.Add(cb);
                 AddSpan(tl, cb);
+                if (Options[i, 0] == "pd_portraits")
+                    AddSpan(tl, new Label { Text = PdNote, AutoSize = true, ForeColor = Color.DarkRed, Margin = new Padding(21, 0, 3, 0) });
             }
             bar = new ProgressBar { Dock = DockStyle.Fill, Height = 18, Margin = new Padding(3, 8, 3, 4) };
             AddSpan(tl, bar);
@@ -834,6 +1046,14 @@ namespace SF3TC
             string outDir = outBox.Text.Trim().Trim('"');
             var opts = new List<string>();
             foreach (var cb in optBoxes) if (cb.Checked) opts.Add((string)cb.Tag);
+            string pdCue = rows[keys.IndexOf("pd")].Text.Trim().Trim('"');
+            if (pdCue.Length == 0) pdCue = null;
+            if (opts.Contains("pd_portraits") && rows[keys.IndexOf("sc3")].Text.Trim().Length > 0 && pdCue == null)
+            {
+                go.Enabled = true;
+                MessageBox.Show(this, "要換特典光轉頭像，必須在「特典光碟」欄選擇你自己擁有的特典光碟映像。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             var th = new Thread(() =>
             {
                 int errs = 0;
@@ -842,7 +1062,7 @@ namespace SF3TC
                     Log("== " + c);
                     try
                     {
-                        pt.PatchDisc(c, outDir, Log, (i, n) => BeginInvoke(new Action(() => bar.Value = (int)Math.Min(100L, i * 100L / Math.Max(n, 1)))), opts);
+                        pt.PatchDisc(c, outDir, Log, (i, n) => BeginInvoke(new Action(() => bar.Value = (int)Math.Min(100L, i * 100L / Math.Max(n, 1)))), opts, pdCue);
                     }
                     catch (PatchError ex) { errs++; Log("  失敗：" + ex.Message); }
                     catch (Exception ex) { errs++; Log("  錯誤：" + ex.ToString()); }
@@ -868,14 +1088,16 @@ namespace SF3TC
         {
             AttachConsole(-1);
             var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
-            string outDir = null; var cues = new List<string>(); var opts = new List<string>();
+            string outDir = null, pdSource = null; var cues = new List<string>(); var opts = new List<string>();
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--cli") continue;
                 if (args[i] == "--out" && i + 1 < args.Length) { outDir = args[++i]; continue; }
+                if (args[i] == "--pd-source" && i + 1 < args.Length) { pdSource = args[++i]; continue; }
                 if (MainForm.Flags.ContainsKey(args[i])) { opts.Add(MainForm.Flags[args[i]]); continue; }
                 cues.Add(args[i]);
             }
+            if (opts.Contains("pd_portraits") && pdSource == null) pdSource = pt.FindPd(cues);
             bool ok = true;
             foreach (string c in cues)
             {
@@ -887,7 +1109,7 @@ namespace SF3TC
                     {
                         int p = (int)(i * 100L / Math.Max(n, 1));
                         if (p >= last + 10) { last = p; stdout.WriteLine("  " + p + "%"); }
-                    }, opts);
+                    }, opts, pdSource);
                 }
                 catch (PatchError e) { ok = false; stdout.WriteLine("  失敗：" + e.Message); }
                 catch (Exception e) { ok = false; stdout.WriteLine(e.ToString()); }

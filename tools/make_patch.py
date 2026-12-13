@@ -112,7 +112,7 @@ def main(scratch, x5root, rel):
     table = json.load(open(os.path.join(x5root, 'prefix_table.json'), encoding='utf-8'))
     # JP_QUAD/CN_QUAD in 1ST.BIN is the NOWLOAD.SPR sprite command: 192x34 "Now Loading" in the corner (JP)
     # vs the 320x224 full-screen 有愛漢化 splash (CN).  The patch keeps / restores the JP one.
-    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.2.1', discs={})
+    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.3.0', discs={})
     zf = zipfile.ZipFile(os.path.join(rel, 'patchdata.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9)
 
     def add(member, data):
@@ -166,11 +166,17 @@ def main(scratch, x5root, rel):
                                       (FRIEND_NODROP, 'friend_nodrop', '取消摯友判定失敗扣 10 點')):
             ops.append(dict(op='subst', file='/X013.BIN', olds=[old], new=new, soft=True, option=opt, what=what))
         # the 有愛漢化 boot splash (NOWLOAD.SPR) is no longer added: the original NOW LOADING screen stays
+        if disc == 'sc3':
+            # opt-in: the redrawn third-class portraits, read from the player's own Premium Disc at patch time;
+            # data/pd_portraits.json holds only which pieces to take and SHA-1 sums, none of the art
+            spec = json.load(open(os.path.join(HERE, '..', 'data', 'pd_portraits.json'), encoding='utf-8'))
+            ops.append(dict(op='pd_portraits', file='/FACE64D.DAT', option='pd_portraits',
+                            what='改用特典光碟的光轉頭像', **spec))
         man['discs'][disc] = dict(title=info['title'], detect=info['detect'], ops=ops)
     man['prefix_table'] = table
     zf.writestr('manifest.json', json.dumps(man, ensure_ascii=False, indent=1))
     zf.close()
-    for f in ('patcher.py', 'disc.py', 'x5.py'):
+    for f in ('patcher.py', 'disc.py', 'x5.py', 'portraits.py'):
         shutil.copy(os.path.join(HERE, f), os.path.join(rel, f))
     print('release written to', rel, os.path.getsize(os.path.join(rel, 'patchdata.zip')), 'bytes')
 
