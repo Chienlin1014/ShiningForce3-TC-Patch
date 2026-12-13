@@ -13,7 +13,7 @@ SC1_BAD = set('华胁够肴讪洒着鸟绵参编啬妩狭')
 # Meng昕 SC1 glyphs drawn as another character (OCR + visual check of all 2284):
 # 待=恃 技=枝 刺=剽 凝=擬 份=仳 揚=楊 臭=奧 嗅=噢 哇=嗤 嘖=口奇 覆=覃 岔=盆 撫=憮 毋=母 鏖=塵 晴=睛
 SC1_BAD_TC = set('待技刺凝份揚臭嗅哇嘖覆岔撫毋鏖晴')
-# 12-row glyphs drawn as another character: 嚯=嚇
+# 12-row glyphs drawn as another character: 嚯=嚇  (健 is rebuilt in Fonts._compose)
 F12_BAD = set('嚯')
 # SC1 original CN glyphs that are not the labelled character either: 哇=嗤
 SC1_CN_BAD = set('哇')
@@ -77,6 +77,18 @@ class Fonts:
         for h, c in s1.items():
             if s2tw.convert(c) == c and c not in self.f13 and c not in SC1_CN_BAD:
                 self.f13[c] = rows_of(h, 13, skip=1); self.src13[c] = 'cn'
+
+        self._compose()
+
+    def _compose(self):
+        """Glyphs drawn wrong in every source, rebuilt from parts of correct glyphs of the same font:
+        健 = 亻 of 件 + 建 of 鍵."""
+        for f, src in ((self.f12, self.src12), (self.f13, self.src13)):
+            g = self.g12 if f is self.f12 else self.g13
+            left, right = g('件'), g('鍵')
+            # 亻 = columns 0-3 of 件, without the row of its long horizontal stroke
+            f['健'] = [((a & (0xE000 if bin(a).count('1') > 4 else 0xF000)) | (b & 0x07FF)) for a, b in zip(left, right)]
+            src['健'] = 'composed'
 
     def g12(self, ch):
         if ch in self.f12:

@@ -271,7 +271,7 @@ def fix_positional(nb, disc, only=None):
 POST_FIXES = {
     'all': [(re.compile('好象'), '好像'), (re.compile('能象翼龍'), '能像翼龍'), (re.compile('(?<=[帝川])后(?=，)'), '後'),
             (re.compile('干脆'), '乾脆'), (re.compile('每天干勁'), '每天幹勁'), (re.compile('制造'), '製造'),
-            (re.compile('(?<=是)隻(?=[要有能是])'), '只'),
+            (re.compile('(?<=是)隻(?=[要有能是])'), '只'), (re.compile('份子'), '分子'),
             # レインブラッド = 血雨部隊 (user's choice); control codes inside the old name move before 部隊
             (re.compile(r'血雨((?:\{[^}]*\})*)暗((?:\{[^}]*\})*)殺((?:\{[^}]*\})*)[團者]'), lambda m: '血雨' + ''.join(m.groups()) + '部隊')],
     # one Japanese name, two renderings between the discs
