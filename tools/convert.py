@@ -271,7 +271,22 @@ def fix_positional(nb, disc, only=None):
 POST_FIXES = {
     'all': [(re.compile('好象'), '好像'), (re.compile('能象翼龍'), '能像翼龍'), (re.compile('(?<=[帝川])后(?=，)'), '後'),
             (re.compile('干脆'), '乾脆'), (re.compile('每天干勁'), '每天幹勁'), (re.compile('制造'), '製造'),
-            (re.compile('(?<=是)隻(?=[要有能是])'), '只'), (re.compile('份子'), '分子'), (re.compile('螺旋漿'), '螺旋槳'),
+            (re.compile('(?<=是)隻(?=[要有能是對知])'), '只'), (re.compile('份子'), '分子'), (re.compile('螺旋漿'), '螺旋槳'),
+            # simplified -> traditional slips (OpenCC picked the wrong form) and look-alike typos (checked 2026-12-13)
+            (re.compile('來之(?=共和國|亞斯比|迪斯特尼亞|艾爾貝賽姆|福特赫爾|船上|帝都)'), '來自'),
+            (re.compile('被髮(?=[掘明現])'), '被發'), (re.compile('碼頭髮生'), '碼頭發生'),
+            (re.compile('城鎮里'), '城鎮裡'), (re.compile('海里'), '海裡'), (re.compile('嘴巴里'), '嘴巴裡'),
+            (re.compile('几乎'), '幾乎'), (re.compile('譁(?![然眾變])'), '嘩'), (re.compile('覆命'), '復命'),
+            (re.compile('多加註意'), '多加注意'), (re.compile('迴歸'), '回歸'), (re.compile('不準砍'), '不准砍'),
+            (re.compile('準許'), '准許'), (re.compile('國傢俬有'), '國家私有'), (re.compile('一齣門'), '一出門'),
+            (re.compile('被衝(?=[下到走])'), '被沖'), (re.compile('氣衝衝'), '氣沖沖'), (re.compile('鍛煉'), '鍛鍊'),
+            (re.compile('徵服'), '征服'), (re.compile('出徵'), '出征'), (re.compile('徵軍'), '征軍'),
+            (re.compile('事發于'), '事發於'), (re.compile('幹淨'), '乾淨'), (re.compile('面包'), '麵包'),
+            (re.compile('水麵'), '水面'), (re.compile('以毒製毒'), '以毒制毒'), (re.compile('製定'), '制定'),
+            (re.compile('孃'), '娘'), (re.compile('併(?=兼備|非)'), '並'), (re.compile('迷上游戲'), '迷上遊戲'),
+            (re.compile('彆著急'), '別著急'), (re.compile('步步高昇'), '步步高升'), (re.compile('銷聲匪跡'), '銷聲匿跡'),
+            (re.compile('獨佔欲'), '獨佔慾'), (re.compile('征服欲'), '征服慾'), (re.compile('漬敗'), '潰敗'),
+            (re.compile('濯輸'), '灌輸'),
             # レインブラッド = 血雨部隊 (user's choice); control codes inside the old name move before 部隊
             (re.compile(r'血雨((?:\{[^}]*\})*)暗((?:\{[^}]*\})*)殺((?:\{[^}]*\})*)[團者]'), lambda m: '血雨' + ''.join(m.groups()) + '部隊')],
     # one Japanese name, two renderings between the discs
