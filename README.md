@@ -110,6 +110,15 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /codepage
 
 感謝所有前輩漢化者的付出。
 
+## 授權
+
+本專案的程式碼與資料（`tools/`、`data/`，含 Windows 版套用程式原始碼與字型資料）以 [MIT 授權](LICENSE) 開源。
+
+MIT 授權**不包含**下列內容，它們的權利屬於各自的權利人，請勿用於商業用途：
+
+- 遊戲本身的文字、圖像、字型等內容（© SEGA）。
+- 源自有愛漢化（陳志東）簡體中文翻譯的翻譯文字與譯名，權利歸原譯者。
+
 ## 聲明
 
-Shining Force III © SEGA。本專案為玩家自製的非官方作品，與 SEGA 無關，請勿用於商業用途。本儲存庫不提供、也不協助取得遊戲映像。
+Shining Force III © SEGA。本專案為玩家自製的非官方作品，與 SEGA 無關。本儲存庫不提供、也不協助取得遊戲映像。
