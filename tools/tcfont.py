@@ -1,8 +1,10 @@
 """Traditional-Chinese glyph sources.
 font12: 12 rows x 16 bits (SC2 / SC3 / PD main font, prefix font rows)
 font13: 13 rows x 16 bits (SC1)
-Priority: Meng昕 TC glyphs -> original CN glyph when the character is identical in TC
-          -> the other height's glyph (pad/trim) -> MingLiU embedded bitmap."""
+Hanzi: Fusion Pixel 12px (zh_TW, OFL 1.1, fonts/fusion-pixel/) so every character has one size and style;
+       the few it lacks are assembled from parts of its own glyphs (FUSION_PARTS).
+Other characters (punctuation, kana, full-width letters): Meng昕 glyphs -> original CN glyph when the
+       character is identical in TC -> the other height's glyph (pad/trim) -> MingLiU embedded bitmap."""
 import os, json, csv, opencc
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -15,13 +17,47 @@ SC1_BAD = set('华胁够肴讪洒着鸟绵参编啬妩狭')
 SC1_BAD_TC = set('待技刺凝份揚臭嗅哇嘖覆岔撫毋鏖晴')
 # Meng昕 SC1 glyphs that are a correct drawing of another character: labelled 漿 drawn 槳, labelled 沸 drawn 涕
 SC1_RELABEL = {'漿': '槳', '沸': '涕'}
-# 12-row glyphs drawn as another character: 嚯=嚇  (健 沸 槳 are rebuilt in Fonts._compose)
+# 12-row glyphs drawn as another character: 嚯=嚇
 F12_BAD = set('嚯')
 # SC1 original CN glyphs that are not the labelled character either: 哇=嗤
 SC1_CN_BAD = set('哇')
 # Meng昕's SC1 TC font patch (third party, not in this repo): set SF3_MENG_PATCH_CSV to its patch.csv
 SC1PATCH = os.environ.get('SF3_MENG_PATCH_CSV', r'H:\遊戲\SF3\SF3_JP\第一部王都漢化版繁中補丁\patch.csv')
 s2tw = opencc.OpenCC('s2tw'); t2s = opencc.OpenCC('t2s')
+FUSION = os.path.join(HERE, '..', 'fonts', 'fusion-pixel', 'fusion-pixel-12px-monospaced-zh_tw.bdf')
+# hanzi Fusion Pixel does not have: (source character, first column, width, target column), in its 12px cell
+FUSION_PARTS = {'噝': [('吵', 0, 3, 0), ('紗', 0, 3, 4), ('紗', 0, 3, 8)]}     # 口 + 糸 + 糸
+
+
+def is_hanzi(c):
+    return len(c) == 1 and ('\u3400' <= c <= '\u4dbf' or '\u4e00' <= c <= '\u9fff' or '\uf900' <= c <= '\ufaff')
+
+
+def load_bdf(path):
+    """BDF bitmap font -> {char: 12 rows of 16-bit words}, each glyph placed in the font's own cell"""
+    out = {}; asc = 10; enc = -1; w = h = xo = yo = 0
+    lines = open(path, encoding='utf-8').read().split('\n'); i = 0
+    while i < len(lines):
+        k = lines[i].split(' ', 1)[0]
+        if k == 'FONT_ASCENT':
+            asc = int(lines[i].split()[1])
+        elif k == 'ENCODING':
+            enc = int(lines[i].split()[1])
+        elif k == 'BBX':
+            w, h, xo, yo = map(int, lines[i].split()[1:])
+        elif k == 'BITMAP':
+            rows = [0] * 12
+            for j in range(h):
+                hexrow = lines[i + 1 + j]; bits = int(hexrow, 16); nb = len(hexrow) * 4
+                y = asc - (yo + h) + j
+                for x in range(w):
+                    if bits >> (nb - 1 - x) & 1 and 0 <= y < 12 and 0 <= xo + x < 16:
+                        rows[y] |= 0x8000 >> (xo + x)
+            if enc >= 0:
+                out[chr(enc)] = rows
+            i += h
+        i += 1
+    return out
 
 
 def _j(n):
@@ -81,28 +117,31 @@ class Fonts:
             if s2tw.convert(c) == c and c not in self.f13 and c not in SC1_CN_BAD:
                 self.f13[c] = rows_of(h, 13, skip=1); self.src13[c] = 'cn'
 
-        self._compose()
+        self.fusion = load_bdf(FUSION)
 
-    def _compose(self):
-        """Glyphs drawn wrong in every source, rebuilt from parts of correct glyphs of the same font:
-        健 = 亻 of 件 + 建 of 鍵;  沸 = 氵 of 沖 + 弗 of 佛;  12-row 槳 from the 13-row one."""
-        for f, src in ((self.f12, self.src12), (self.f13, self.src13)):
-            g = self.g12 if f is self.f12 else self.g13
-            left, right = g('件'), g('鍵')
-            # 亻 = columns 0-3 of 件, without the row of its long horizontal stroke
-            f['健'] = [((a & (0xE000 if bin(a).count('1') > 4 else 0xF000)) | (b & 0x07FF)) for a, b in zip(left, right)]
-            f['沸'] = [(a & 0xF000) | (b & 0x0FFF) for a, b in zip(g('沖'), g('佛'))]
-            src['健'] = src['沸'] = 'composed'
-        if self.src12.get('槳') not in ('meng', 'cn'):         # 12-row 槳 = 13-row 槳 without its row 9
-            r13 = self.f13['槳']
-            self.f12['槳'] = r13[:9] + r13[10:]; self.src12['槳'] = 'composed'
+    def hanzi(self, ch):
+        """12 rows from Fusion Pixel (glyph in rows 1-11, columns 0-10)"""
+        if ch in self.fusion:
+            return list(self.fusion[ch])
+        if ch in FUSION_PARTS:
+            rows = [0] * 12
+            for src, x0, wd, x1 in FUSION_PARTS[ch]:
+                m = ((1 << wd) - 1) << (16 - x0 - wd)
+                for y, r in enumerate(self.fusion[src]):
+                    rows[y] |= ((r & m) << x0) >> x1
+            return rows
+        raise KeyError(f'{ch} (U+{ord(ch):04X}) is not in Fusion Pixel: add it to FUSION_PARTS or change the text')
 
     def g12(self, ch):
+        if is_hanzi(ch):
+            self.src12[ch] = 'fusion'; return self.hanzi(ch)
         if ch in self.f12:
             return self.f12[ch]
         g = _render(ch, 12, 12); self.f12[ch] = g; self.src12[ch] = 'render'; return g
 
     def g13(self, ch):
+        if is_hanzi(ch):                     # 13-row font: one empty row below keeps the glyph centred
+            self.src13[ch] = 'fusion'; return self.hanzi(ch) + [0]
         if ch in self.f13:
             return self.f13[ch]
         if ch in self.f12 and self.src12[ch] in ('meng', 'cn'):

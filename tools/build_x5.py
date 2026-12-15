@@ -87,9 +87,10 @@ class Builder:
             e = orig[i]
             oldc = textdb.PFX[i]
             oldt = s2tw.convert(oldc) if oldc != '\0' else None
-            if c is None or c == oldt or (c == oldc):
-                if c is None or c.isascii() or not ('㐀' <= c <= '鿿') or c == oldc:
-                    out.append(e); continue
+            if tcfont.is_hanzi(c or ''):           # every hanzi from the one TC font (no original CN glyphs left)
+                pass
+            elif c is None or c == oldt or c == oldc:
+                out.append(e); continue
             rows = self.fonts.g13(c) if self.sc1 else self.fonts.g12(c)
             out.append(b'\x00\x0e' + tcfont.to_bytes(rows))
         return out

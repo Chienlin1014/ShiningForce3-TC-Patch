@@ -149,6 +149,8 @@ MANUAL.update(json.load(open(os.path.join(DATA, 'tc_fixes.json'), encoding='utf-
 TYPOS = [(re.compile('撮施'), '措施'), (re.compile('漸愧'), '慚愧'), (re.compile('(?<!尼)內特雷姆'), '貝尼特雷姆'),
          (re.compile('怎么'), '怎麼'), (re.compile('瞭如此'), '了如此'), (re.compile('采購'), '採購'),
          (re.compile('准許'), '準許'), (re.compile(r'拉\{3\}面'), '拉{3}麵'),
+         # rare variant forms the Fusion Pixel font does not have: use the standard Taiwan forms
+         (re.compile('懮'), '憂'), (re.compile('衚衕'), '胡同'),
          # OpenCC reads 布雷 (mine-laying) / 布教 (preaching) as words and writes 佈: wrong inside names
          (re.compile(r'佈((?:\{[0-9A-F:]+\})*雷)'), r'布\1'), (re.compile(r'(薩(?:\{[0-9A-F:]+\})*)佈'), r'\1布')]
 

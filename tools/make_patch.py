@@ -112,7 +112,7 @@ def main(scratch, x5root, rel):
     table = json.load(open(os.path.join(x5root, 'prefix_table.json'), encoding='utf-8'))
     # JP_QUAD/CN_QUAD in 1ST.BIN is the NOWLOAD.SPR sprite command: 192x34 "Now Loading" in the corner (JP)
     # vs the 320x224 full-screen 有愛漢化 splash (CN).  The patch keeps / restores the JP one.
-    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.3.0', discs={})
+    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.4.0', discs={})
     zf = zipfile.ZipFile(os.path.join(rel, 'patchdata.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9)
 
     def add(member, data):
@@ -178,6 +178,13 @@ def main(scratch, x5root, rel):
     zf.close()
     for f in ('patcher.py', 'disc.py', 'x5.py', 'portraits.py'):
         shutil.copy(os.path.join(HERE, f), os.path.join(rel, f))
+    # the text font's license (SIL OFL 1.1) travels with the glyphs built from it
+    lic = os.path.join(rel, '授權')
+    shutil.rmtree(lic, ignore_errors=True)
+    fp = os.path.join(HERE, '..', 'fonts', 'fusion-pixel')
+    dst = os.path.join(lic, 'Fusion-Pixel-Font')
+    shutil.copytree(os.path.join(fp, 'LICENSES'), os.path.join(dst, 'LICENSES'))
+    shutil.copy(os.path.join(fp, 'OFL.txt'), os.path.join(dst, 'OFL.txt'))
     print('release written to', rel, os.path.getsize(os.path.join(rel, 'patchdata.zip')), 'bytes')
 
 

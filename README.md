@@ -33,6 +33,7 @@ SEGA Saturn《Shining Force III》的玩家自製繁體中文化補丁。涵蓋�
 - 譯名改為台灣玩家較熟悉的版本，三部之間統一（例如：梅迪恩、辛比歐斯、丹達烈、普魯桑、血雨部隊）。
 - 道具、武器、魔法、職業、必殺技、敵人名稱對照日文原意重新校訂。
 - 對照日文原文修正數十處誤譯與錯字，並逐字檢查字型，修正畫錯的字形。
+- 中文字型統一改用開源點陣字型 Fusion Pixel 12px（繁體版），所有漢字大小、風格一致。
 - 章節標題卡、特典光碟的模式選單與影片選擇畫面改為繁體中文。
 - 標題畫面與「Now Loading」讀取畫面保留日文原版。
 - 遊戲內取名畫面的字表為中文；四片光碟共用同一套字表，存檔可跨部繼承。
@@ -57,7 +58,7 @@ SEGA Saturn《Shining Force III》的玩家自製繁體中文化補丁。涵蓋�
 pip install opencc numpy pillow scipy
 ```
 
-字型使用 Windows 內建的微軟正黑體與細明體。
+遊戲文字的漢字使用 Fusion Pixel 12px 繁體版（`fonts/fusion-pixel/`，SIL Open Font License 1.1）；章節標題卡與特典選單使用 Windows 內建的微軟正黑體，標點等符號缺字時以細明體補。
 
 ```
 cd tools
@@ -71,7 +72,7 @@ python -X utf8 build_x5.py ../work/scratch ../work/x5 sc1 sc2 sc3 pd
 python -X utf8 make_patch.py ../work/scratch ../work/x5 ../release/SF3_TC_Patch
 ```
 
-第一部的字形來源之一是 Meng昕 的第一部繁中字型補丁（`patch.csv`，不收錄於本儲存庫），請以環境變數 `SF3_MENG_PATCH_CSV` 指定其路徑。
+第一部標點與符號的字形來源之一是 Meng昕 的第一部繁中字型補丁（`patch.csv`，不收錄於本儲存庫），請以環境變數 `SF3_MENG_PATCH_CSV` 指定其路徑。
 
 Windows 套用程式為單一 C# 檔，使用 .NET Framework 4 內建的編譯器即可建置，不需安裝 Visual Studio：
 
@@ -91,7 +92,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /codepage
 | `tools/x5.py` | 遊戲文字容器 `X5*.BIN` 的解析與重建 |
 | `tools/textdb.py` | 解碼簡中版文字 |
 | `tools/convert.py` | 簡轉繁、套用譯名表、位置性修正 |
-| `tools/tcfont.py` | 繁中字形來源（12／13 列點陣字） |
+| `tools/tcfont.py` | 繁中字形來源（12／13 列點陣字；漢字取自 Fusion Pixel，缺字以其部件拼字） |
 | `tools/build_x5.py` | 產生繁中 `X5*.BIN` |
 | `tools/cards.py`、`tools/pdmenu.py` | 繪製繁中章節標題卡與特典選單 |
 | `tools/prepare_assets.py` | 從光碟擷取建置所需素材 |
@@ -100,12 +101,14 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /codepage
 | `data/text_*_zhs.json` | 有愛漢化簡中原文（解碼後） |
 | `data/text_*_zht.json` | 繁中成品文字 |
 | `data/names/` | 人名、地名、道具、魔法、敵人等日中譯名對照表 |
+| `fonts/fusion-pixel/` | Fusion Pixel 12px 繁體版點陣字型（BDF）與其授權檔 |
 | `release/使用說明.txt` | 發布用的使用說明 |
 
 ## 製作與感謝
 
 - 原簡體中文翻譯：有愛漢化（陳志東）
 - 第一、二部繁體中文字型補丁：Meng昕
+- 中文點陣字型：[Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)（TakWolf；收錄 Ark Pixel、Cubic 11、Galmuri 等開源字體）
 - 本繁體中文修訂版：在以上作品的基礎上重新整理文字、修訂譯名、對照日文校正，並改為直接套用到日文原版光碟。
 
 感謝所有前輩漢化者的付出。
@@ -118,6 +121,7 @@ MIT 授權**不包含**下列內容，它們的權利屬於各自的權利人，
 
 - 遊戲本身的文字、圖像、字型等內容（© SEGA）。
 - 源自有愛漢化（陳志東）簡體中文翻譯的翻譯文字與譯名，權利歸原譯者。
+- `fonts/fusion-pixel/` 的 Fusion Pixel 字型：以 SIL Open Font License 1.1 授權，見該資料夾的 `OFL.txt` 與 `LICENSES/`。
 
 ## 聲明
 
