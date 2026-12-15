@@ -36,7 +36,7 @@ def is_hanzi(c):
 def load_bdf(path):
     """BDF bitmap font -> {char: 12 rows of 16-bit words}, each glyph placed in the font's own cell"""
     out = {}; asc = 10; enc = -1; w = h = xo = yo = 0
-    lines = open(path, encoding='utf-8').read().split('\n'); i = 0
+    lines = [l.strip() for l in open(path, encoding='utf-8').read().splitlines()]; i = 0
     while i < len(lines):
         k = lines[i].split(' ', 1)[0]
         if k == 'FONT_ASCENT':

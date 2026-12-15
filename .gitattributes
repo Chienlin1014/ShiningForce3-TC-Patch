@@ -1,0 +1,2 @@
+# bitmap font: keep byte-identical to the upstream release
+*.bdf -text
