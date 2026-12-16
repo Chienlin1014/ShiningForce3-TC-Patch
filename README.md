@@ -26,6 +26,7 @@ SEGA Saturn《Shining Force III》的玩家自製繁體中文化補丁。涵蓋�
 | 特典光碟 | 610-6979 V1.000 | （無） |
 
 ¹ 玩家測試回報（[#9](https://github.com/Chienlin1014/ShiningForce3-TC-Patch/issues/9)）：套用過程正常、沒有錯誤訊息，進入遊戲對話後可以自由行走。
+已知限制（[#10](https://github.com/Chienlin1014/ShiningForce3-TC-Patch/issues/10)）：V2.005 的程式和 V1.006 不同，實驗性功能「同伴好感度加點 2 倍」只有接力攻擊的部分有效，回復／輔助同伴的加倍無法套用（套用時會顯示「略過「好感度加點 2 倍（輔助）」」）；其餘內容與選項正常。目前沒有 V2.005 映像可以分析，暫時無法修正。
 
 映像格式：BIN/CUE（單一 BIN 或每軌一個 BIN）、ISO/CUE、單獨的 `.iso`。
 
