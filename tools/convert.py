@@ -1,5 +1,6 @@
 """Simplified -> Taiwan Traditional, then apply the CSV names.  Writes text_<disc>_zht.json."""
 import os, re, json, csv, collections, opencc
+import native_text
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(HERE, '..', 'data')
 CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'names', '人名地名對照_全三部.csv')
 s2tw = opencc.OpenCC('s2tw'); t2s = opencc.OpenCC('t2s')
@@ -340,6 +341,7 @@ def run(disc, pairs):
                 if loc and loc[0] in b[mi] and loc[1] not in b[mi]:
                     b[mi] = b[mi].replace(loc[0], loc[1]); POS_STATS['located'] += 1
         out[f] = nb
+    native_text.apply(disc, out)      # the wording of the native PC version
     json.dump(out, open(os.path.join(DATA, f'text_{disc}_zht.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
     return stats
 

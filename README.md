@@ -35,6 +35,7 @@ SEGA Saturn《Shining Force III》的玩家自製繁體中文化補丁。涵蓋�
 - 全劇情、選單、道具、魔法、特技、職業、人物介紹繁體中文化。
 - 譯名改為台灣玩家較熟悉的版本，三部之間統一（例如：梅迪恩、辛比歐斯、丹達烈、普魯桑、血雨部隊）。
 - 道具、武器、魔法、職業、必殺技、敵人名稱對照日文原意重新校訂。
+- 全部譯文與電腦原生版 [SF3-PC-Origin](https://github.com/Chienlin1014/SF3-PC-Origin) 統一，以重新潤飾過的電腦版譯文為準。
 - 對照日文原文修正數十處誤譯與錯字，並逐字檢查字型，修正畫錯的字形。
 - 中文字型統一改用開源點陣字型 Fusion Pixel 12px（繁體版），所有漢字大小、風格一致。
 - 章節標題卡、特典光碟的模式選單與影片選擇畫面改為繁體中文。
@@ -67,7 +68,7 @@ pip install opencc numpy pillow scipy
 cd tools
 # 1. 從光碟擷取素材，並繪製繁中章節標題卡與特典選單
 python -X utf8 prepare_assets.py --jp 第一部.cue 第二部.cue 第三部.cue 特典.cue --cn 簡中第一部.cue 簡中第二部.cue 簡中第三部.cue
-# 2. 簡體 → 台灣繁體，套用譯名表與修正（產生 data/text_<disc>_zht.json）
+# 2. 簡體 → 台灣繁體，套用譯名表、修正與電腦原生版的譯文（產生 data/text_<disc>_zht.json）
 python -X utf8 convert.py
 # 3. 產生繁中文字檔 X5*.BIN（含字型）
 python -X utf8 build_x5.py ../work/scratch ../work/x5 sc1 sc2 sc3 pd
@@ -95,6 +96,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /codepage
 | `tools/x5.py` | 遊戲文字容器 `X5*.BIN` 的解析與重建 |
 | `tools/textdb.py` | 解碼簡中版文字 |
 | `tools/convert.py` | 簡轉繁、套用譯名表、位置性修正 |
+| `tools/native_text.py` | 比對電腦原生版 SF3-PC-Origin 的譯文並帶入本補丁（`python native_text.py SF3-PC-Origin資料夾`） |
 | `tools/tcfont.py` | 繁中字形來源（12／13 列點陣字；漢字取自 Fusion Pixel，缺字以其部件拼字） |
 | `tools/build_x5.py` | 產生繁中 `X5*.BIN` |
 | `tools/cards.py`、`tools/pdmenu.py` | 繪製繁中章節標題卡與特典選單 |
@@ -103,6 +105,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /codepage
 | `tools/patcher.py`、`tools/winpatcher/` | 套用程式（Python 版／Windows C# 版） |
 | `data/text_*_zhs.json` | 有愛漢化簡中原文（解碼後） |
 | `data/text_*_zht.json` | 繁中成品文字 |
+| `data/native_wording.json`、`data/native_fill.json` | 電腦原生版的譯文（舊句 → 新句）與補上的空白文字，由 `convert.py` 最後套用 |
 | `data/names/` | 人名、地名、道具、魔法、敵人等日中譯名對照表 |
 | `fonts/fusion-pixel/` | Fusion Pixel 12px 繁體版點陣字型（BDF）與其授權檔 |
 | `release/使用說明.txt` | 發布用的使用說明 |
