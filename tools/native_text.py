@@ -4,6 +4,8 @@ python native_text.py <SF3-PC-Origin folder>
     compares its lang/*.zh-TW.txt with data/text_*_zht.json and writes the differences to
     data/native_wording.json   {disc: {the patch's own text: the text to use}}
     data/native_fill.json      {disc: {"bank.message": {text: [files]}}}  messages the Chinese release left empty
+    data/native_places.json    {disc: {"bank.message": {the text there: the text to use}}}  the Chinese release said several
+                               Japanese sentences in the same words: where they are not all to be changed alike
 then brings data/text_*_zht.json up to date.
 Run again it changes nothing until the PC version's text does; which empty messages are filled is chosen once a file
 (delete native_fill.json, and take text_*_zht.json back to before, to choose anew).
@@ -36,7 +38,17 @@ def apply(disc, db):
         for text, files in texts.items():
             for f in files:
                 if not db[f][bank][i].strip(): db[f][bank][i] = text; filled += 1
-    return changed, filled
+    return changed + _placed(_load(_path('native_places.json')).get(disc, {}), db), filled
+
+
+def _placed(places, db):
+    """After the two others: one place of a text that stays, or becomes something else, elsewhere."""
+    n = 0
+    for k, w in places.items():
+        b, i = map(int, k.split('.'))
+        for banks in db.values():
+            if b < len(banks) and i < len(banks[b]) and banks[b][i] in w: banks[b][i] = w[banks[b][i]]; n += 1
+    return n
 
 
 def fitting(job):
@@ -88,38 +100,48 @@ def main(native):
         return t
     words = _load(_path('native_wording.json')) if os.path.exists(_path('native_wording.json')) else {}
     fill = _load(_path('native_fill.json')) if os.path.exists(_path('native_fill.json')) else {}
-    for d in DISCS: fill.setdefault(d, {})
+    places = _load(_path('native_places.json')) if os.path.exists(_path('native_places.json')) else {}
+    for d in DISCS: fill.setdefault(d, {}); places.setdefault(d, {})
     done = {(d, f) for d in DISCS for v in fill[d].values() for files in v.values() for f in files}
     empty, texts = {}, {}
     for disc, name in DISCS.items():
         db = _load(_path('text_%s_zht.json' % disc)); L = read_native(os.path.join(native, 'lang', name + '.zh-TW.txt'))
-        new = {}; w = words.setdefault(disc, {})
+        new = {}; w = words.setdefault(disc, {}); said = {}
         for f, banks in db.items():
             for b, bank in enumerate(banks):
                 for i, t in enumerate(bank):
                     k = '%X' % (b << 8 | i); line = L[f].get(k, L['*'].get(k))
-                    if there(t) == line or KANA_PAGES.search(t): continue
-                    if t.strip():
-                        assert new.setdefault(t, here(line)) == here(line), ('two texts for one', t)
+                    if KANA_PAGES.search(t): continue
+                    if t.strip(): said.setdefault(t, {}).setdefault(t if there(t) == line else here(line), set()).add('%d.%d' % (b, i))
+                    elif there(t) == line: continue
                     elif line not in TESTS and (disc, f) not in done:
                         empty.setdefault((disc, f), []).append((b, i, here(line)))
+        for old, to in said.items():
+            if len(to) == 1: new[old] = next(iter(to)); continue
+            for t, at in to.items():
+                for k in at:
+                    assert sum(k in x for x in to.values()) == 1, ('one place, two texts', k, old)
+                    if t != old: places[disc].setdefault(k, {})[old] = t
+        new = {old: t for old, t in new.items() if old != t}
+        for k, v in places[disc].items(): places[disc][k] = {new.get(o, o): new.get(t, t) for o, t in v.items()}
         for old, t in w.items(): w[old] = new.get(t, t)            # changed once before: still from the patch's own text
         for old, t in new.items(): w.setdefault(old, t)
         for v in fill[disc].values():
             for t in [t for t in v if t in new]: v.setdefault(new[t], []).extend(v.pop(t))
         for old in [o for o, t in w.items() if o == t]: del w[old]
         texts[disc] = {f: [[new.get(t, t) for t in b] for b in banks] for f, banks in db.items()}
-        print(disc, len(new), 'texts changed')
+        print(disc, len(new), 'texts changed,', sum(map(len, places[disc].values())), 'places of their own')
     with ProcessPoolExecutor(8) as p:
         for disc, f, some, of in p.map(fitting, [(d, f, texts[d][f], e) for (d, f), e in empty.items()]):
             for b, i, t in some: fill[disc].setdefault('%d.%d' % (b, i), {}).setdefault(t, []).append(f)
             if len(some) < of: print('%s %s: room for %d of %d empty messages' % (disc, f, len(some), of))
-    _dump(words, _path('native_wording.json')); _dump(fill, _path('native_fill.json'))
+    _dump(words, _path('native_wording.json')); _dump(fill, _path('native_fill.json')); _dump(places, _path('native_places.json'))
     for disc, db in texts.items():
         for k, v in fill[disc].items():
             b, i = map(int, k.split('.'))
             for t, files in v.items():
                 for f in files: db[f][b][i] = t
+        _placed(places[disc], db)
         json.dump(db, open(_path('text_%s_zht.json' % disc), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
 
 
