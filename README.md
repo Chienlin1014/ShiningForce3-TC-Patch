@@ -73,7 +73,7 @@ python -X utf8 convert.py
 # 3. 產生繁中文字檔 X5*.BIN（含字型）
 python -X utf8 build_x5.py ../work/scratch ../work/x5 sc1 sc2 sc3 pd
 # 4. 產生 patchdata.zip
-python -X utf8 make_patch.py ../work/scratch ../work/x5 ../release/SF3_TC_Patch
+python -X utf8 make_patch.py ../work/scratch ../work/x5 ../release/SF3_TC_Patch 1.5.3   # 最後是版本號，會顯示在補丁程式的標題列
 ```
 
 第一部標點與符號的字形來源之一是 Meng昕 的第一部繁中字型補丁（`patch.csv`，不收錄於本儲存庫），請以環境變數 `SF3_MENG_PATCH_CSV` 指定其路徑。

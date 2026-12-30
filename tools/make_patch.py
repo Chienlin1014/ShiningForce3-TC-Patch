@@ -1,8 +1,9 @@
 """Assemble the release: patchdata.zip (manifest + replacement files) next to the patcher.
 
-python make_patch.py <scratch_root_with_extracted_discs> <x5_root> <release_dir>
+python make_patch.py <scratch_root_with_extracted_discs> <x5_root> <release_dir> <version, e.g. 1.5.3>
+The version is what the patcher shows in its window title.
 """
-import os, sys, json, zipfile, shutil, hashlib
+import os, re, sys, json, zipfile, shutil, hashlib
 
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(HERE, '..', 'data'); WORK = os.path.join(HERE, '..', 'work')
 
@@ -107,12 +108,13 @@ def grid_pages(scratch, table):
                  what='取名畫面字表 %d' % (i + 1)) for i in range(3)]
 
 
-def main(scratch, x5root, rel):
+def main(scratch, x5root, rel, version):
+    assert re.fullmatch(r'\d+\.\d+\.\d+', version), 'version must look like 1.5.3'
     os.makedirs(rel, exist_ok=True)
     table = json.load(open(os.path.join(x5root, 'prefix_table.json'), encoding='utf-8'))
     # JP_QUAD/CN_QUAD in 1ST.BIN is the NOWLOAD.SPR sprite command: 192x34 "Now Loading" in the corner (JP)
     # vs the 320x224 full-screen 有愛漢化 splash (CN).  The patch keeps / restores the JP one.
-    man = dict(name='光明與黑暗III 繁體中文化補丁', version='1.4.0', discs={})
+    man = dict(name='光明與黑暗III 繁體中文化補丁', version=version, discs={})
     zf = zipfile.ZipFile(os.path.join(rel, 'patchdata.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9)
 
     def add(member, data):
@@ -189,4 +191,6 @@ def main(scratch, x5root, rel):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:4])
+    if len(sys.argv) != 5:
+        sys.exit(__doc__)
+    main(*sys.argv[1:])
